@@ -3,7 +3,7 @@ import { ArrowLeft, Upload, FileText, Lock, Eye, Download, ShieldCheck } from 'l
 import { AppSidebar } from '../components/Navigation';
 
 export default function DocumentVaultScreen({ 
-  data, 
+  data = {}, 
   onNavigate, 
   currentRole, 
   onSwitchRole, 
@@ -12,9 +12,38 @@ export default function DocumentVaultScreen({
 }) {
   const [activeTab, setActiveTab] = useState('All');
 
+  const docs = Array.isArray(data?.vaultDocuments) && data.vaultDocuments.length > 0
+    ? data.vaultDocuments
+    : [
+        {
+          id: 'doc-1',
+          name: 'Rajasthan_Tenancy_Agreement_RJ2024.pdf',
+          category: 'Agreement',
+          size: '1.8 MB',
+          date: '01 Aug 2024',
+          access: 'Shared (Landlord & Advocate)'
+        },
+        {
+          id: 'doc-2',
+          name: 'Security_Deposit_Fixed_Deposit_Lien.pdf',
+          category: 'Deposit',
+          size: '850 KB',
+          date: '02 Aug 2024',
+          access: 'Private (Tenant Vault)'
+        },
+        {
+          id: 'doc-3',
+          name: 'MoveIn_Premises_Inspection_Dossier.pdf',
+          category: 'Inspection',
+          size: '3.4 MB',
+          date: '01 Aug 2024',
+          access: 'Shared'
+        }
+      ];
+
   const filteredDocs = activeTab === 'All' 
-    ? data.vaultDocuments 
-    : data.vaultDocuments.filter(d => d.category.toLowerCase().includes(activeTab.toLowerCase()));
+    ? docs 
+    : docs.filter(d => (d.category || '').toLowerCase().includes(activeTab.toLowerCase()));
 
   return (
     <div className="w-full bg-canvas min-h-screen flex flex-col md:flex-row">
@@ -34,7 +63,7 @@ export default function DocumentVaultScreen({
               </button>
               <div>
                 <h1 className="font-serif text-2xl font-bold text-text-primary">Tenancy Document Vault</h1>
-                <p className="text-xs text-text-secondary mt-0.5">Private encrypted storage for rental agreements, receipts, and identity documents.</p>
+                <p className="text-xs text-text-secondary mt-0.5">Demo document list. Secure file storage is not connected.</p>
               </div>
             </div>
             <button
@@ -104,4 +133,6 @@ export default function DocumentVaultScreen({
     </div>
   );
 }
+
+
 

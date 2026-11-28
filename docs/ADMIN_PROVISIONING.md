@@ -1,31 +1,14 @@
-# NyaayOS Authoritative Administrator Provisioning Procedure
+# Offline role provisioning (Express + SQLite)
 
-## Security Principles
-1. **Zero Client Self-Elevation**: The NyaayOS frontend contains no route, modal, button, or API invocation capable of granting administrator privileges.
-2. **Immutable Role Invariant**: Firestore security rules strictly prevent regular authenticated users from creating or updating their user profile with `role: 'admin'`.
-3. **Cryptographic Custom Claims**: Admin authorization is verified via `request.auth.token.admin == true` in Firestore and Storage security rules, which can only be minted using the private Google Service Account key.
+Firebase custom claims and Firestore rules do not apply to this checkout. The active API is Express with SQLite persistence and server-signed sessions.
 
----
+New public registrations always receive the tenant role. The application has no HTTP endpoint for granting admin or advocate privileges. Only run the local operator CLI after independently confirming the account identity and role evidence.
 
-## Provisioning Procedure (Server-Side Only)
-
-### Step 1: Obtain Firebase Admin Service Account
-1. Open the [Firebase Console](https://console.firebase.google.com).
-2. Navigate to **Project Settings** > **Service accounts**.
-3. Click **Generate new private key** and securely save the JSON credential file outside public repository directories (e.g. `~/.secure/nyaayos-admin-sa.json`).
-
-### Step 2: Execute Provisioning Script
-Run the offline administrative CLI:
-
-```bash
-GOOGLE_APPLICATION_CREDENTIALS="/path/to/nyaayos-admin-sa.json" \
-node scripts/set-admin-claim.cjs "admin@nyaayos.in"
+```sh
+DATA_DIR=/var/lib/nyaayos/data node scripts/grant-role.cjs advocate@example.org advocate
+DATA_DIR=/var/lib/nyaayos/data node scripts/grant-role.cjs admin@example.org admin
 ```
 
-### Step 3: Verification
-The script executes two atomic actions:
-1. `admin.auth().setCustomUserClaims(uid, { admin: true })`
-2. `admin.firestore().collection('users').doc(uid).set({ role: 'admin' }, { merge: true })`
+The command requires a SQLite database and accepts only `advocate` or `admin`. It uses the current OS account as the audit actor, writes a role-change audit event, and increments the account token version to revoke all existing sessions. The CLI does not verify Bar Council credentials; an operator must perform that check out of band and retain its evidence in the approved record system.
 
-Upon the next token refresh or login, the user's JWT token contains `admin: true`, satisfying `isAdmin()` in `firestore.rules`.
-
+Never grant privileged roles by editing browser state, sending a client-supplied role, or adding a public provisioning endpoint. Review the audit chain with `DATA_DIR=/var/lib/nyaayos/data node scripts/verify-audit-chain.cjs` after a change.

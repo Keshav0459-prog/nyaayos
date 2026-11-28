@@ -1,3 +1,4 @@
+import { transientStorage } from '../lib/transientStorage.js';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { 
   auth, 
@@ -41,7 +42,7 @@ export function AuthProvider({ children }) {
               };
               setCurrentUser(profile);
               setUserRole(profile.role);
-              localStorage.setItem('nyaayos_user_profile', JSON.stringify(profile));
+              transientStorage.setItem('nyaayos_user_profile', JSON.stringify(profile));
             } else {
               // Minimal profile if document doesn't exist yet
               const basic = {
@@ -56,7 +57,7 @@ export function AuthProvider({ children }) {
               setUserRole('tenant');
             }
           } catch (err) {
-            console.error('[AuthContext] Error retrieving authoritative profile:', err);
+            console.warn('A background operation failed.');
             // Do not fabricate an elevated session on error
             setCurrentUser(null);
             setUserRole(null);
@@ -65,23 +66,18 @@ export function AuthProvider({ children }) {
           // Firebase reports signed out: clear all user state
           setCurrentUser(null);
           setUserRole(null);
-          localStorage.removeItem('nyaayos_user_profile');
+          transientStorage.removeItem('nyaayos_user_profile');
         }
         setLoading(false);
       });
-    } else if (isDemoMode) {
-      // In development demo mode only, check if a session was previously initiated
-      const cached = authService.getCachedProfile();
-      if (cached) {
-        setCurrentUser(cached);
-        setUserRole(cached.role || 'tenant');
-      }
-      setLoading(false);
     } else {
-      // Unconfigured production or non-demo
-      setCurrentUser(null);
-      setUserRole(null);
-      setLoading(false);
+      let cancelled = false;
+      authService.getSessionProfile().then(profile => {
+        if (cancelled) return;
+        setCurrentUser(profile);
+        setUserRole(profile?.role || null);
+      }).finally(() => { if (!cancelled) setLoading(false); });
+      unsubscribe = () => { cancelled = true; };
     }
 
     return () => unsubscribe();
@@ -111,10 +107,10 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const signInWithGoogle = async (role = 'tenant') => {
+  const signInWithGoogle = async (role = 'tenant', customPayload = null) => {
     setLoading(true);
     try {
-      const profile = await authService.loginWithGoogle(role);
+      const profile = await authService.loginWithGoogle(role, customPayload);
       setCurrentUser(profile);
       setUserRole(profile.role);
       return profile;
@@ -168,7 +164,7 @@ export function AuthProvider({ children }) {
       isDemo: true
     };
     setCurrentUser(demoProfile);
-    localStorage.setItem('nyaayos_user_profile', JSON.stringify(demoProfile));
+    transientStorage.setItem('nyaayos_user_profile', JSON.stringify(demoProfile));
   };
 
   const value = {
@@ -198,3 +194,6 @@ export function useAuth() {
   }
   return context;
 }
+
+
+

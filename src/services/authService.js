@@ -1,3 +1,4 @@
+import { transientStorage } from '../lib/transientStorage.js';
 import { 
   auth, 
   db, 
@@ -59,12 +60,13 @@ const DEMO_USERS = {
 
 export const authService = {
   /**
-   * Register with Email, Password & Role
-   * Enforces that self-registration can never grant 'admin' or pre-verify an advocate.
+   * Registration creates a tenant account. Agent access requires a separate review.
    */
-  async register({ name, email, password, phone = '', role = 'tenant' }) {
+  async register({ name, email, password, phone = '', role = 'tenant', consentAccepted = false }) {
     // Role safety check: Prevent self-registration as admin
-    const safeRole = ['tenant', 'landlord', 'advocate'].includes(role) ? role : 'tenant';
+    const safeRole = 'tenant';
+    const agentStatus = ['landlord', 'agent'].includes(role) ? 'pending' : 'none';
+    const advocateStatus = role === 'advocate' ? 'pending' : undefined;
 
     if (isFirebaseConfigured && auth && db) {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
@@ -76,6 +78,8 @@ export const authService = {
         email: email,
         phone: phone,
         role: safeRole,
+        agentStatus,
+        ...(advocateStatus ? { advocateStatus } : {}),
         verifiedAdvocate: false, // Strict requirement: self-registration NEVER grants verified advocate status
         jurisdiction: 'Rajasthan',
         createdAt: new Date().toISOString()
@@ -98,7 +102,7 @@ export const authService = {
             serverTimestamp: serverTimestamp()
           });
         } catch (verifErr) {
-          console.warn('[AuthService] Could not submit verification application:', verifErr);
+          console.warn('A background operation failed.');
         }
       }
 
@@ -113,24 +117,18 @@ export const authService = {
       return profile;
     }
 
-    // Try Oracle Cloud backend API if in browser
+    // Use the first-party Express API when running in a browser.
     if (typeof window !== 'undefined') {
-      try {
-        const res = await fetch('/api/auth/register', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, email, phone, role: safeRole })
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.profile) {
-            localStorage.setItem('nyaayos_user_profile', JSON.stringify(data.profile));
-            return data.profile;
-          }
-        }
-      } catch (err) {
-        // Fallback to local storage
-      }
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, phone, password, role, consentAccepted })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Registration is unavailable. Start the API and check your details.');
+      if (!data.profile) throw new Error('Registration response was incomplete.');
+      transientStorage.setItem('nyaayos_user_profile', JSON.stringify(data.profile));
+      return data.profile;
     }
 
     // In local simulation / test environment
@@ -140,15 +138,17 @@ export const authService = {
       email: email,
       phone: phone,
       role: safeRole,
+      agentStatus,
+      ...(advocateStatus ? { advocateStatus } : {}),
       verifiedAdvocate: false, // Unverified by default
       jurisdiction: 'Rajasthan',
       createdAt: new Date().toISOString()
     };
 
-    if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
+    if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
       try {
-        localStorage.setItem('nyaayos_user_profile', JSON.stringify(mockProfile));
-      } catch {}
+        transientStorage.setItem('nyaayos_user_profile', JSON.stringify(mockProfile));
+      } catch { /* Best-effort demo operation; the caller handles the failure. */ }
     }
 
     await auditService.logEvent({
@@ -176,7 +176,7 @@ export const authService = {
 
       if (userSnap.exists()) {
         const profile = { uid: user.uid, ...userSnap.data() };
-        localStorage.setItem('nyaayos_user_profile', JSON.stringify(profile));
+        transientStorage.setItem('nyaayos_user_profile', JSON.stringify(profile));
         return profile;
       }
 
@@ -190,38 +190,32 @@ export const authService = {
         createdAt: new Date().toISOString()
       };
       await setDoc(docRef, { ...defaultProfile, serverTimestamp: serverTimestamp() });
-      localStorage.setItem('nyaayos_user_profile', JSON.stringify(defaultProfile));
+      transientStorage.setItem('nyaayos_user_profile', JSON.stringify(defaultProfile));
       return defaultProfile;
     }
 
-    // Try Oracle Cloud backend API if in browser
+    // Use the first-party Express API when running in a browser.
     if (typeof window !== 'undefined') {
-      try {
-        const res = await fetch('/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password })
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.profile) {
-            localStorage.setItem('nyaayos_user_profile', JSON.stringify(data.profile));
-            return data.profile;
-          }
-        }
-      } catch (err) {
-        // Fallback to local matching
-      }
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Unable to authenticate. Start the API and check your credentials.');
+      if (!data.profile) throw new Error('Authentication response was incomplete.');
+      transientStorage.setItem('nyaayos_user_profile', JSON.stringify(data.profile));
+      return data.profile;
     }
 
     const normalizedEmail = (email || '').toLowerCase().trim();
     const demoMatch = DEMO_USERS[normalizedEmail];
     if (demoMatch) {
       const profile = { ...demoMatch };
-      if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
+      if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
         try {
-          localStorage.setItem('nyaayos_user_profile', JSON.stringify(profile));
-        } catch {}
+          transientStorage.setItem('nyaayos_user_profile', JSON.stringify(profile));
+        } catch { /* Best-effort demo operation; the caller handles the failure. */ }
       }
       return profile;
     }
@@ -234,10 +228,10 @@ export const authService = {
       verifiedAdvocate: email.includes('advocate'),
       jurisdiction: 'Rajasthan'
     };
-    if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
+    if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
       try {
-        localStorage.setItem('nyaayos_user_profile', JSON.stringify(genericProfile));
-      } catch {}
+        transientStorage.setItem('nyaayos_user_profile', JSON.stringify(genericProfile));
+      } catch { /* Best-effort demo operation; the caller handles the failure. */ }
     }
     return genericProfile;
   },
@@ -246,6 +240,8 @@ export const authService = {
    * One-Click Role Sign In (Instant Role Access for Evaluators/Pilot Users)
    */
   async loginAsRole(role) {
+    if (isProduction) throw new Error('Demo role access is disabled in production.');
+    if (role === 'admin') throw new Error('Administrator access is not available in the demo.');
     const roleMap = {
       tenant: DEMO_USERS['arjun.sharma@example.com'],
       landlord: DEMO_USERS['rcmehta@example.com'],
@@ -257,18 +253,18 @@ export const authService = {
     };
 
     const profile = roleMap[role] || roleMap.tenant;
-    if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
+    if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
       try {
-        localStorage.setItem('nyaayos_user_profile', JSON.stringify(profile));
-      } catch {}
+        transientStorage.setItem('nyaayos_user_profile', JSON.stringify(profile));
+      } catch { /* Best-effort demo operation; the caller handles the failure. */ }
     }
     return profile;
   },
 
   /**
-   * Sign In with Google OAuth
+   * Sign in with Google OAuth only when a real provider is configured.
    */
-  async loginWithGoogle(desiredRole = 'tenant') {
+  async loginWithGoogle(desiredRole = 'tenant', customPayload = null) {
     if (isFirebaseConfigured && auth && db && googleProvider) {
       const result = await signInWithPopup(auth, googleProvider);
       const user = result.user;
@@ -278,7 +274,7 @@ export const authService = {
 
       if (userSnap.exists()) {
         const profile = { uid: user.uid, ...userSnap.data() };
-        localStorage.setItem('nyaayos_user_profile', JSON.stringify(profile));
+        transientStorage.setItem('nyaayos_user_profile', JSON.stringify(profile));
         return profile;
       }
 
@@ -295,25 +291,11 @@ export const authService = {
       };
 
       await setDoc(docRef, { ...newProfile, serverTimestamp: serverTimestamp() });
-      localStorage.setItem('nyaayos_user_profile', JSON.stringify(newProfile));
+      transientStorage.setItem('nyaayos_user_profile', JSON.stringify(newProfile));
       return newProfile;
     }
 
-    // Google SSO simulation fallback when running on standalone server
-    const profile = {
-      uid: 'google-user-' + Date.now(),
-      displayName: 'Google Pilot User',
-      email: 'user.pilot@gmail.com',
-      role: desiredRole || 'tenant',
-      verifiedAdvocate: false,
-      jurisdiction: 'Rajasthan'
-    };
-    if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
-      try {
-        localStorage.setItem('nyaayos_user_profile', JSON.stringify(profile));
-      } catch {}
-    }
-    return profile;
+    throw new Error('Google sign-in is unavailable until verified OAuth is configured.');
   },
 
   /**
@@ -323,12 +305,28 @@ export const authService = {
     if (isFirebaseConfigured && auth) {
       await signOut(auth);
     }
-    if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
+    if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
       try {
-        localStorage.removeItem('nyaayos_user_profile');
-      } catch {}
+        if (typeof window !== 'undefined') await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+        transientStorage.removeItem('nyaayos_user_profile');
+      } catch { /* Best-effort demo operation; the caller handles the failure. */ }
     }
     return { success: true };
+  },
+
+  async getSessionProfile() {
+    if (isFirebaseConfigured && auth && db) return this.getCachedProfile();
+    if (typeof window === 'undefined') return null;
+    try {
+      const response = await fetch('/api/auth/me', { credentials: 'same-origin' });
+      if (!response.ok) return null;
+      const result = await response.json();
+      if (!result.profile) return null;
+      transientStorage.setItem('nyaayos_user_profile', JSON.stringify(result.profile));
+      return result.profile;
+    } catch {
+      return null;
+    }
   },
 
   /**
@@ -347,8 +345,8 @@ export const authService = {
    */
   getCachedProfile() {
     try {
-      if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
-        const stored = localStorage.getItem('nyaayos_user_profile');
+      if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
+        const stored = transientStorage.getItem('nyaayos_user_profile');
         if (stored) return JSON.parse(stored);
       }
       return null;
@@ -357,3 +355,6 @@ export const authService = {
     }
   }
 };
+
+
+

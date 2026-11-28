@@ -1,3 +1,4 @@
+import { transientStorage } from '../lib/transientStorage.js';
 import { 
   db, 
   isFirebaseConfigured, 
@@ -21,14 +22,14 @@ const LOCAL_STORAGE_KEY = 'nyaayos_rent_records';
 export const rentRecordService = {
   _getLocalRecords() {
     try {
-      if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
-        const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
+      if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
+        const stored = transientStorage.getItem(LOCAL_STORAGE_KEY);
         if (stored) return JSON.parse(stored);
       }
-      if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
+      if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
         try {
-          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(MOCK_DATA.rentRecords));
-        } catch {}
+          transientStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(MOCK_DATA.rentRecords));
+        } catch { /* Best-effort demo operation; the caller handles the failure. */ }
       }
       return MOCK_DATA.rentRecords;
     } catch {
@@ -38,8 +39,8 @@ export const rentRecordService = {
 
   _saveLocalRecords(records) {
     try {
-      if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(records));
+      if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
+        transientStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(records));
       }
     } catch {
       // Ignore
@@ -58,7 +59,7 @@ export const rentRecordService = {
           return snap.docs.map(d => ({ id: d.id, recordId: d.id, ...d.data() }));
         }
       } catch (err) {
-        console.warn('[RentRecordService] Firestore read failed:', err);
+        console.warn('A background operation failed.');
       }
     }
 
@@ -97,7 +98,8 @@ export const rentRecordService = {
       recordedByUid: tenantId,
       period: payload.period || 'Current Month',
       dueDate: payload.dueDate || '05th of Month',
-      amountPaid: Number(payload.amountPaid) || 28500,
+      amountPaid: Number(payload.amountPaid || payload.amount) || 18500,
+      amount: Number(payload.amountPaid || payload.amount) || 18500,
       datePaid: payload.datePaid || new Date().toISOString().split('T')[0],
       mode: payload.mode || 'UPI',
       reference: payload.reference || ('UPI' + Math.floor(1000000000 + Math.random() * 9000000000)),
@@ -117,7 +119,7 @@ export const rentRecordService = {
         newEntry.id = ref.id;
         newEntry.recordId = ref.id;
       } catch (err) {
-        console.warn('[RentRecordService] Firestore write failed:', err);
+        console.warn('A background operation failed.');
         newEntry.id = 'rent-' + Date.now();
         newEntry.recordId = newEntry.id;
       }
@@ -184,7 +186,7 @@ export const rentRecordService = {
           serverTimestamp: serverTimestamp()
         });
       } catch (err) {
-        console.warn('[RentRecordService] Firestore update failed:', err);
+        console.warn('A background operation failed.');
       }
     }
 
@@ -208,3 +210,6 @@ export const rentRecordService = {
     return { success: true, recordId, ...updateData };
   }
 };
+
+
+

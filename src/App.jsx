@@ -1,8 +1,10 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import StudioToolbar from './components/StudioToolbar';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { MOCK_DATA } from './data/mockData';
 import { useAuth } from './context/AuthContext';
 import { isDemoMode, isFirebaseConfigured } from './lib/firebase';
+import { authService } from './services/authService';
 
 // Services
 import { rentRecordService } from './services/rentRecordService';
@@ -107,7 +109,7 @@ export default function App() {
           advocateQueue: queue.length > 0 ? queue : prev.advocateQueue
         }));
       } catch (err) {
-        console.warn('[App] Error loading live user data:', err);
+        console.warn('A background operation failed.');
         setDataError(err.message || 'Unable to sync data with cloud database.');
         setAppData(MOCK_DATA);
       } finally {
@@ -120,6 +122,7 @@ export default function App() {
 
   // Screen selection with route protection
   const handleSelectScreen = (screenId) => {
+    const sessionUser = currentUser || authService.getCachedProfile();
     const isPublicScreen = [
       'screen-1-homepage',
       'screen-2-signin',
@@ -128,9 +131,21 @@ export default function App() {
     ].includes(screenId);
 
     // If accessing protected workspace without active auth in non-demo mode, redirect to sign-in
-    if (!isPublicScreen && !currentUser && !isDemoMode) {
+    if (!isPublicScreen && !sessionUser && !isDemoMode) {
       setCurrentScreen('screen-2-signin');
       window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    const requiredRole = {
+      'screen-5-landlord-dashboard': 'landlord',
+      'screen-6-property-details': 'landlord',
+      'screen-7-create-wizard': 'landlord',
+      'screen-11-advocate-workspace': 'advocate',
+      'screen-15-admin': 'admin'
+    }[screenId];
+    if (requiredRole && !isDemoMode && sessionUser?.role !== requiredRole) {
+      setCurrentScreen(sessionUser ? 'screen-4-tenant-dashboard' : 'screen-2-signin');
       return;
     }
 
@@ -178,7 +193,8 @@ export default function App() {
       access: newDoc.access,
       tenancyId: activeTenancyId,
       uploaderUid: currentUser?.uid || 'demo-tenant-arjun',
-      uploaderRole: currentRole
+      uploaderRole: currentRole,
+      consentAccepted: newDoc.consentAccepted
     });
 
     setAppData(prev => ({
@@ -203,8 +219,8 @@ export default function App() {
         ...prev.activeTenant,
         tenancy: {
           ...prev.activeTenant.tenancy,
-          agreementStatus: 'Reviewed by Advocate',
-          status: 'reviewed_by_advocate'
+          agreementStatus: 'Demo review recorded (unverified)',
+          status: 'demo_review'
         }
       }
     }));
@@ -271,16 +287,21 @@ export default function App() {
         onSelectViewport={setCurrentViewport}
       />
 
-      {/* Main Content Viewport Wrapper with Suspense */}
+      <div role="status" className="bg-amber-50 border-y border-amber-200 px-4 py-2 text-center text-xs text-amber-950">
+        <strong>Demo preview:</strong> example data only. No real payment processing, escrow, KYC, or advocate review is active.
+      </div>
+
+      {/* Main Content Viewport Wrapper with ErrorBoundary & Suspense */}
       <div className={`flex-1 transition-all duration-300 ${viewportStyles[currentViewport]}`}>
-        <Suspense fallback={
-          <div className="flex items-center justify-center min-h-[400px] text-xs text-text-secondary">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-brand-primary animate-ping"></span>
-              <span>Loading workspace view...</span>
+        <ErrorBoundary onNavigate={handleSelectScreen} onReset={() => setAppData(MOCK_DATA)}>
+          <Suspense fallback={
+            <div className="flex items-center justify-center min-h-[400px] text-xs text-text-secondary">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-brand-primary animate-ping"></span>
+                <span>Loading workspace view...</span>
+              </div>
             </div>
-          </div>
-        }>
+          }>
           {currentScreen === 'screen-1-homepage' && (
             <HomeScreen onNavigate={handleSelectScreen} />
           )}
@@ -422,6 +443,7 @@ export default function App() {
             />
           )}
         </Suspense>
+        </ErrorBoundary>
       </div>
 
       {/* Global Modals */}
@@ -451,3 +473,5 @@ export default function App() {
     </div>
   );
 }
+
+

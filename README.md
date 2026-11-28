@@ -1,18 +1,18 @@
-# NyaayOS — Complete Product UI/UX Design & React Application Suite
+# NyaayOS — Rent Shield Demo
 
 > **Brand Positioning:** *"Rental paperwork, better organised."*  
-> **Supporting Message:** *"Manage tenancy details, organise documents and keep important rental records together. Currently available in Rajasthan."*  
-> **Territorial Scope:** Exclusively **Rajasthan, India** (Jaipur, Jodhpur, Udaipur, Kota, Ajmer, Bikaner).  
-> **Tech Stack:** **React 18**, **Vite**, **Tailwind CSS**, **Lucide React**.
+> **Preview message:** *"Organise example tenancy details and document drafts."*  
+> **Scope:** Rajasthan tenancy workflows are shown with sample data. Public launch status is not confirmed.  
+> **Tech Stack:** **React 18**, **Vite**, **Express**, **SQLite**, **Tailwind CSS**.
 
 ---
 
 ## 1. Project Overview & Deliverables
 
-NyaayOS is a production-quality, multi-module digital platform designed for rental management, documentation, and tenancy record-keeping. The application is built using a modern **React component architecture** with full mobile and desktop responsiveness, dynamic state synchronization, and accessible interactive workflows.
+This repository is a product UI demo and a partially hardened Express/SQLite API. It is not ready for public launch and must not be used for real identity, legal, tenancy, or payment records. The screens use example data and show simulated workflows.
 
 ### The 4 Platform Modules
-1. **Rent Shield (Active Module):** Fully designed, functional React application screens for tenants, property owners/managers, and verified advocates in Rajasthan.
+1. **Rent Shield (Demo):** UI previews for tenants, property managers, advocates, and administrators. Role approval and several workflows are simulated or unavailable.
 2. **Inheritance Vault:** Clearly designated with a disabled **"Coming Soon"** status; no fake workflows.
 3. **Gig Passport:** Clearly designated with a disabled **"Coming Soon"** status; no fake workflows.
 4. **Justice Filing:** Clearly designated with a disabled **"Coming Soon"** status; no fake workflows.
@@ -39,19 +39,19 @@ c:\nyaayos\
 │   │   ├── PropertyDetailsScreen.jsx       # Screen 6: Property Information Registry Form
 │   │   ├── CreateTenancyWizardScreen.jsx   # Screen 7: 7-Step Tenancy Agreement Draft Wizard
 │   │   ├── TenancyOverviewScreen.jsx       # Screen 8: Tenancy Record Dossier
-│   │   ├── DocumentVaultScreen.jsx         # Screen 9: Document Vault & Storage
+│   │   ├── DocumentVaultScreen.jsx         # Screen 9: Demo document list
 │   │   ├── AgreementWorkspaceScreen.jsx    # Screen 10: Agreement Workspace & Clause Editor
-│   │   ├── AdvocateWorkspaceScreen.jsx     # Screen 11: Rajasthan Bar Verified Advocate Review Workspace
+│   │   ├── AdvocateWorkspaceScreen.jsx     # Screen 11: Demo advocate review workspace
 │   │   ├── RentRecordsScreen.jsx           # Screen 12: Manual Rent Records Ledger & Receipts
 │   │   ├── CollaborationScreen.jsx         # Screen 13: Invitations & Collaboration
 │   │   ├── NotificationsScreen.jsx         # Screen 14: In-App Notifications
-│   │   ├── AdminScreen.jsx                 # Screen 15: Administration Portal
+│   │   ├── AdminScreen.jsx                 # Screen 15: Demo administration screen
 │   │   └── DesignSystemScreen.jsx          # Screen 16: Design Tokens, Components & UX States
 │   ├── App.jsx                     # Root router & application state orchestrator
 │   ├── index.css                   # Tailwind styles, tabular numerals & typography tokens
 │   └── main.jsx                    # React 18 DOM mount entry point
 ├── public/
-├── index.html                      # Vite entry HTML with Google Fonts
+├── index.html                      # Vite entry HTML
 ├── vite.config.js                  # Vite configuration
 ├── tailwind.config.js              # NyaayOS brand tokens & color palettes
 ├── package.json                    # Dependencies & scripts
@@ -64,17 +64,17 @@ c:\nyaayos\
 
 | Role | Access Scope | Key Capabilities |
 |---|---|---|
-| **Tenant** | Personal Tenancy | View active lease, self-record rent payments, attach UPI/bank slips, upload move-in photos, download drafts. |
-| **Landlord / Manager** | Multi-Unit Registry | Manage Jaipur/Jodhpur units, initiate 7-step agreement wizards, acknowledge tenant rent slips, request documents. |
-| **Advocate Reviewer** | Legal Queue | Licensed advocates (Rajasthan Bar Council) perform formal human reviews of agreement clauses, annotating notes and issuing approvals. |
-| **Administrator** | Governance | Restricted internal console for vetting advocate credentials, managing Rajasthan tenancy clause templates, and security auditing. |
+| **Tenant** | Demo workspace | View example records, simulate ledger entries, and preview document screens. |
+| **Landlord / Manager** | Demo workspace | Example property and tenancy screens. New manager access is pending review; no approval system is connected. |
+| **Advocate Reviewer** | Demo workspace | Example review screens only. No advocate credential check or real document approval is connected. |
+| **Administrator** | Demo workspace | Example admin screens only. No role changes or privileged management actions are issued. |
 
 ---
 
 ## 4. Key UX Rules Enforced
 
 - **Zero Escrow / No Banking Gateway:** Rent records and security deposits are explicitly labeled as **user-recorded entries** for documentation only. NyaayOS does not hold funds or act as an intermediary.
-- **Human Advocate Action:** Legal draft reviews are real human professional endorsements, not automated AI outputs.
+- **Advocate Review:** The review workspace is a demo. No human review has been completed through this app.
 - **Statutory Execution Disclaimers:** Clear notice that generation of a PDF draft does not constitute legal execution without formal Rajasthan stamp paper/e-stamping and physical attestation.
 - **8 Distinct UX States:** Every component is demonstrated in *Default, Focus, Filled, Error, Loading, Success, Disabled, and Empty* states.
 - **True Mobile Responsiveness:** Mobile hamburger menu, collapsible side navigation drawer, fluid typography, touch-friendly form inputs, and horizontal scroll tables.
@@ -93,3 +93,24 @@ npm run build
 # Preview production build locally
 npm run preview
 ```
+
+## Current implementation and safe local setup
+
+This checkout currently runs a React/Vite demo client and an Express/SQLite API. Firebase is not configured in this codebase; Firebase compatibility exports are stubs. Browser-only sample data clears when the page session ends. Fictional server seed records require explicit `SEED_DEMO=1` in development and are never seeded in production. Do not enter real identity, payment, or tenancy documents in the preview.
+
+### Local full-stack development
+
+Run the API and Vite in separate PowerShell terminals. The API requires a per-run session secret; the Vite `/api` proxy forwards requests to the loopback API.
+
+```powershell
+$env:SESSION_SECRET = node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+npm run start:api
+```
+
+In a second terminal, run `npm run dev`, open the displayed local URL, and register a test account. The development API uses SQLite when available. Avoid `SEED_DEMO=1` unless you need fictional fixture rows. Production variables and paths are documented in `.env.example` and `deploy/README.md`.
+
+Install dependencies with `npm ci`, then run `npm run dev` for the client and `npm run start:api` for the API. The API listens on `127.0.0.1:5000` and is intended to sit behind a reverse proxy. For local API authentication, set a random `SESSION_SECRET` of at least 32 bytes in the process environment before starting the API. Production sessions use HttpOnly, SameSite cookies and require HTTPS (`NODE_ENV=production` enables Secure cookies). The API refuses registration/login when the signing secret is missing.
+
+Before deployment, use a real domain with valid TLS, configure the Nginx server name and certificate, and set `PORT`, `DATA_DIR`, `STORAGE_DIR`, `NODE_ENV`, and `SESSION_SECRET` through the service manager. Never serve this repository root as a web document root. See `SECURITY.md`, `AUDIT.md`, and `SECURITY_REPORT.md` for current limits and outstanding deployment work.
+
+Quality commands: `npm run lint`, `npm test`, `npm run build`, and `npm audit --audit-level=high`.

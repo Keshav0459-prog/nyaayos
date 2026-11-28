@@ -60,8 +60,8 @@ export default function AgreementWorkspaceScreen({ onNavigate, currentRole, onSw
                 <span className="text-[10px]">In Progress</span>
               </div>
               <div className="p-2.5 rounded bg-brand-primary text-white text-center font-bold shadow-xs">
-                <span className="block">4. Reviewed by Advocate</span>
-                <span className="text-[10px] text-emerald-200">Current Status</span>
+                <span className="block">4. Awaiting human review</span>
+                <span className="text-[10px] text-emerald-200">Demo status</span>
               </div>
               <div className="p-2.5 rounded bg-surface border border-surface-border text-center text-text-secondary opacity-60">
                 <span className="block font-bold text-text-primary">5. Executed Uploaded</span>
@@ -120,7 +120,7 @@ export default function AgreementWorkspaceScreen({ onNavigate, currentRole, onSw
                   <span className="text-brand-secondary font-bold text-[10px] uppercase">₹57,000</span>
                 </div>
                 <p className="text-text-secondary leading-relaxed">
-                  Interest-free deposit recorded on lease draft. Refundable within 15 days of vacant possession subject to physical inspection.
+                  Section 22F information: default deposit is one month’s rent unless the agreement says otherwise. Refund within one month after vacating. Deductions only for amounts the tenant actually owes.
                 </p>
               </div>
             </div>
@@ -129,7 +129,7 @@ export default function AgreementWorkspaceScreen({ onNavigate, currentRole, onSw
             <div className="lg:col-span-6 bg-surface-subtle p-6 rounded-xl border border-surface-border font-serif text-xs text-text-primary space-y-4">
               <div className="text-center pb-3 border-b border-surface-border space-y-1 font-sans">
                 <span className="font-bold uppercase tracking-wider text-xs block text-brand-primary">Residential Tenancy Agreement</span>
-                <span className="text-[11px] text-text-secondary italic font-serif">Prepared under Rajasthan Tenancy Format Guidelines</span>
+                  <span className="text-[11px] text-text-secondary italic font-serif">Demo document preview · Not reviewed</span>
               </div>
 
               <p className="leading-relaxed text-[11px]">
@@ -149,8 +149,8 @@ export default function AgreementWorkspaceScreen({ onNavigate, currentRole, onSw
               </p>
 
               <div className="p-3 bg-brand-light rounded border border-brand-primary/20 text-[10px] font-sans text-brand-primary">
-                <span className="font-bold block">Advocate Human Review Stamp:</span>
-                "Reviewed clauses 1-12. Consistent with Rajasthan standard tenancy practices. Approved for execution printing." — Adv. Rajeshwar Singh (R/1429/2012)
+                <span className="font-bold block">Demo sample · No advocate review:</span>
+                The example review text is fictional. No approval or advocate endorsement has been issued.
               </div>
 
               <div className="pt-4 border-t border-surface-border flex justify-between text-[10px] text-text-secondary font-sans">
@@ -164,4 +164,6 @@ export default function AgreementWorkspaceScreen({ onNavigate, currentRole, onSw
     </div>
   );
 }
+
+
 

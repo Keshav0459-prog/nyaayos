@@ -62,7 +62,7 @@ export default function StudioToolbar({
               <option value="screen-2-signin">Screen 2: Sign In</option>
               <option value="screen-3-register">Screen 3: Account Registration</option>
             </optgroup>
-            <optgroup label="Rent Shield Workspace">
+            <optgroup label="NyaayOS Workspace">
               <option value="screen-4-tenant-dashboard">Screen 4: Tenant Dashboard</option>
               <option value="screen-5-landlord-dashboard">Screen 5: Landlord Dashboard</option>
               <option value="screen-6-property-details">Screen 6: Property Information Registry</option>
@@ -145,3 +145,5 @@ export default function StudioToolbar({
     </header>
   );
 }
+
+

@@ -1,0 +1,16 @@
+[Unit]
+Description=Encrypted NyaayOS SQLite backup
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=nyaayos
+Group=nyaayos
+EnvironmentFile=/etc/nyaayos/backup.env
+ExecStart=/opt/nyaayos/current/scripts/backup-db.sh
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/nyaayos/data /var/backups/nyaayos
+UMask=0077

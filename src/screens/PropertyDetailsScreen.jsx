@@ -221,3 +221,5 @@ export default function PropertyDetailsScreen({ onNavigate, currentRole, onSwitc
     </div>
   );
 }
+
+

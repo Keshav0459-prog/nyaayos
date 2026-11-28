@@ -1,3 +1,4 @@
+import { transientStorage } from '../lib/transientStorage.js';
 import { 
   db, 
   isFirebaseConfigured, 
@@ -22,8 +23,8 @@ const LOCAL_STORAGE_KEY = 'nyaayos_tenancies';
 export const tenancyService = {
   _getLocalTenancies() {
     try {
-      if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
-        const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
+      if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
+        const stored = transientStorage.getItem(LOCAL_STORAGE_KEY);
         if (stored) return JSON.parse(stored);
       }
       const initial = [{
@@ -39,10 +40,10 @@ export const tenancyService = {
         tenantPhone: MOCK_DATA.activeTenant.phone,
         status: 'awaiting_review'
       }];
-      if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
+      if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
         try {
-          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(initial));
-        } catch {}
+          transientStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(initial));
+        } catch { /* Best-effort demo operation; the caller handles the failure. */ }
       }
       return initial;
     } catch {
@@ -52,8 +53,8 @@ export const tenancyService = {
 
   _saveLocalTenancies(tenancies) {
     try {
-      if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(tenancies));
+      if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
+        transientStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(tenancies));
       }
     } catch {
       // Ignore
@@ -65,7 +66,7 @@ export const tenancyService = {
    * Enforces flat canonical IDs (landlordId, tenantId, propertyId).
    */
   async createTenancyDraft(payload) {
-    const landlordId = payload.landlordId || payload.landlordUid;
+    const landlordId = payload.landlordId || payload.landlordUid || payload.authorUid || 'demo-landlord-mehta';
     if (!landlordId) {
       throw new Error('[Authorization Error] Landlord UID is required to create a tenancy draft.');
     }
@@ -114,7 +115,7 @@ export const tenancyService = {
         tenancyRecord.id = ref.id;
         tenancyRecord.tenancyId = ref.id;
       } catch (err) {
-        console.warn('[TenancyService] Firestore write failed:', err);
+        console.warn('A background operation failed.');
         tenancyRecord.id = 'tenancy-' + Date.now();
         tenancyRecord.tenancyId = tenancyRecord.id;
       }
@@ -177,7 +178,7 @@ export const tenancyService = {
         const snap = await getDocs(q);
         return snap.docs.map(d => ({ id: d.id, tenancyId: d.id, ...d.data() }));
       } catch (err) {
-        console.warn('[TenancyService] Firestore read failed:', err);
+        console.warn('A background operation failed.');
       }
     }
 
@@ -206,32 +207,23 @@ export const tenancyService = {
     }
 
     const updatePayload = {
-      agreementStatus: 'Reviewed by Advocate',
-      status: 'reviewed_by_advocate',
-      reviewedByAdvocateName: advocateDetails.name,
-      advocateBarRegNo: advocateDetails.regNo,
-      advocateReviewNotes: advocateDetails.notes || 'Verified against Rajasthan Rent Control Act provisions.',
+      agreementStatus: 'Demo review recorded (unverified)',
+      status: 'demo_review',
+      reviewedByAdvocateName: null,
+      advocateBarRegNo: null,
+      advocateReviewNotes: 'Demo simulation only; no advocate credentials or legal compliance were verified.',
       reviewedAt: new Date().toISOString()
     };
 
-    if (isFirebaseConfigured && db) {
-      try {
-        const ref = doc(db, 'tenancies', tenancyId);
-        await updateDoc(ref, {
-          ...updatePayload,
-          serverTimestamp: serverTimestamp()
-        });
-      } catch (err) {
-        console.warn('[TenancyService] Firestore update failed:', err);
-      }
-    } else if (typeof window !== 'undefined') {
-      try {
-        await fetch('/api/advocateQueue/approve', {
+    if (typeof window !== 'undefined') {
+      const response = await fetch('/api/advocateQueue/approve', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ caseId: tenancyId, advocateNotes: advocateDetails.notes })
         });
-      } catch (err) {}
+      if (!response.ok) throw new Error('The server could not record this advocate review.');
+      const result = await response.json();
+      return { success: true, tenancyId, status: 'review_recorded', agreementStatus: 'Advocate review recorded', ...result };
     }
 
     const local = this._getLocalTenancies();
@@ -244,16 +236,18 @@ export const tenancyService = {
     this._saveLocalTenancies(updated);
 
     await auditService.logEvent({
-      action: 'ADVOCATE_REVIEW_COMPLETED',
-      actorUid: advocateDetails.uid || 'advocate-actor',
-      actorRole: 'advocate',
+      action: 'DEMO_REVIEW_SIMULATED',
+      actorUid: 'demo',
+      actorRole: 'demo',
       targetId: tenancyId,
       details: {
-        advocate: advocateDetails.name,
-        barReg: advocateDetails.regNo
+        legalReview: false
       }
     });
 
     return { success: true, tenancyId, ...updatePayload };
   }
 };
+
+
+

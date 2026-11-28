@@ -36,7 +36,8 @@ test('SECURITY 2: Privilege escalation denial - users cannot self-assign admin o
     role: 'advocate'
   });
 
-  assert.equal(applicant.role, 'advocate');
+  assert.equal(applicant.role, 'tenant');
+  assert.equal(applicant.advocateStatus, 'pending');
   assert.equal(applicant.verifiedAdvocate, false, 'Advocate self-registration MUST NOT grant verified status');
 
   // 2. Admin self-registration attempt is forced to tenant
@@ -112,7 +113,8 @@ test('COMPLETE 15-STEP BUSINESS WORKFLOW: Tenant -> Landlord -> Advocate Real Jo
     phone: '+91 98290 20002',
     role: 'landlord'
   });
-  assert.equal(landlordUser.role, 'landlord');
+  assert.equal(landlordUser.role, 'tenant');
+  assert.equal(landlordUser.agentStatus, 'pending');
   assert.ok(landlordUser.uid);
 
   // Step 3: Property Creation in Jaipur, Rajasthan
@@ -192,7 +194,8 @@ test('COMPLETE 15-STEP BUSINESS WORKFLOW: Tenant -> Landlord -> Advocate Real Jo
     password: 'password123',
     role: 'advocate'
   });
-  assert.equal(advocateUser.role, 'advocate');
+  assert.equal(advocateUser.role, 'tenant');
+  assert.equal(advocateUser.advocateStatus, 'pending');
 
   // Step 10: Human Advocate Formal Approval with Bar Council Registration
   const advocateReviewNotes = 'Clauses 1 through 12 reviewed. All provisions conform with Rajasthan residential tenancy norms.';
@@ -253,3 +256,4 @@ test('COMPLETE 15-STEP BUSINESS WORKFLOW: Tenant -> Landlord -> Advocate Real Jo
   assert.equal(logoutRes.success, true);
   assert.equal(authService.getCachedProfile(), null);
 });
+

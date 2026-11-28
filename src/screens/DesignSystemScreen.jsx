@@ -155,7 +155,7 @@ export default function DesignSystemScreen({ onNavigate, currentRole, onSwitchRo
                   className="w-full py-2 px-3 rounded-lg bg-brand-primary text-white text-xs opacity-75 flex items-center justify-center gap-2 cursor-wait"
                 >
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Verifying draft...</span>
+                  <span>Demo state: draft review</span>
                 </button>
                 <span className="text-[10px] text-text-secondary">Asynchronous processing.</span>
               </div>
@@ -165,9 +165,9 @@ export default function DesignSystemScreen({ onNavigate, currentRole, onSwitchRo
                 <label className="font-bold text-emerald-800 block">6. Success State</label>
                 <div className="flex items-center gap-2 px-3 py-2 bg-emerald-50 border border-emerald-300 rounded-lg text-emerald-800 font-semibold">
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Draft Approved</span>
+                  <span>Demo state: approved</span>
                 </div>
-                <span className="text-[10px] text-emerald-700">Validated by advocate.</span>
+                <span className="text-[10px] text-emerald-700">Illustrative demo state only.</span>
               </div>
 
               {/* Disabled */}
@@ -204,7 +204,7 @@ export default function DesignSystemScreen({ onNavigate, currentRole, onSwitchRo
                 Coming Soon
               </span>
               <span className="px-2.5 py-1 rounded-full bg-brand-primary text-white font-bold text-[11px]">
-                Reviewed by Advocate
+                Demo review · unverified
               </span>
               <span className="px-2.5 py-1 rounded-full bg-accent-warm-light text-accent-warm font-bold text-[11px]">
                 Action Needed
@@ -219,4 +219,6 @@ export default function DesignSystemScreen({ onNavigate, currentRole, onSwitchRo
     </div>
   );
 }
+
+
 

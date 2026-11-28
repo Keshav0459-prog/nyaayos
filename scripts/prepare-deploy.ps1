@@ -13,12 +13,13 @@ Get-ChildItem -Path $distBase -Recurse | Where-Object { -not $_.PSIsContainer } 
     [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $_.FullName, $entryName) | Out-Null
 }
 
-# 2. Add server/
+# 2. Add only API source/config files. Never ship local env, database, or uploaded storage.
 $serverBase = 'c:\nyaayos\server'
-Get-ChildItem -Path $serverBase -Recurse | Where-Object { -not $_.PSIsContainer } | ForEach-Object {
-    $relative = $_.FullName.Substring($serverBase.Length + 1).Replace('\', '/')
-    $entryName = "server/$relative"
-    [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $_.FullName, $entryName) | Out-Null
+$serverFiles = @('server.js', 'db.js', 'auth.js', 'pdfGenerator.js', 'package.json')
+foreach ($name in $serverFiles) {
+    $source = Join-Path $serverBase $name
+    if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "Missing deployment source file: $name" }
+    [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $source, "server/$name") | Out-Null
 }
 
 $archive.Dispose()

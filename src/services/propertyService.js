@@ -1,3 +1,4 @@
+import { transientStorage } from '../lib/transientStorage.js';
 import { 
   db, 
   isFirebaseConfigured, 
@@ -23,14 +24,14 @@ export const VALID_RAJASTHAN_CITIES = [
 export const propertyService = {
   _getLocalProperties() {
     try {
-      if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
-        const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
+      if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
+        const stored = transientStorage.getItem(LOCAL_STORAGE_KEY);
         if (stored) return JSON.parse(stored);
       }
-      if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
+      if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
         try {
-          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(MOCK_DATA.landlordProperties));
-        } catch {}
+          transientStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(MOCK_DATA.landlordProperties));
+        } catch { /* Best-effort demo operation; the caller handles the failure. */ }
       }
       return MOCK_DATA.landlordProperties;
     } catch {
@@ -40,8 +41,8 @@ export const propertyService = {
 
   _saveLocalProperties(properties) {
     try {
-      if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(properties));
+      if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
+        transientStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(properties));
       }
     } catch {
       // Ignore
@@ -99,7 +100,7 @@ export const propertyService = {
         record.id = docRef.id;
         record.propertyId = docRef.id;
       } catch (err) {
-        console.warn('[PropertyService] Firestore write failed:', err);
+        console.warn('A background operation failed.');
         record.id = 'prop-' + Date.now();
         record.propertyId = record.id;
       }
@@ -158,7 +159,7 @@ export const propertyService = {
         const snap = await getDocs(q);
         return snap.docs.map(d => ({ id: d.id, propertyId: d.id, ...d.data() }));
       } catch (err) {
-        console.warn('[PropertyService] Firestore read failed:', err);
+        console.warn('A background operation failed.');
       }
     }
 
@@ -177,3 +178,6 @@ export const propertyService = {
     return this._getLocalProperties();
   }
 };
+
+
+

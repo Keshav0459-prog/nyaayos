@@ -1,0 +1,31 @@
+[Unit]
+Description=NyaayOS API
+After=network.target
+
+[Service]
+Type=simple
+User=nyaayos
+Group=nyaayos
+WorkingDirectory=/opt/nyaayos/current
+Environment=NODE_ENV=production
+Environment=DATA_DIR=/var/lib/nyaayos/data
+Environment=STORAGE_DIR=/var/lib/nyaayos/storage
+Environment=PUBLIC_DIR=/var/www/nyaayos/html
+EnvironmentFile=/etc/nyaayos/nyaayos.env
+ExecStart=/usr/bin/node /opt/nyaayos/current/server/server.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+LockPersonality=true
+RestrictSUIDSGID=true
+ReadWritePaths=/var/lib/nyaayos/data /var/lib/nyaayos/storage
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

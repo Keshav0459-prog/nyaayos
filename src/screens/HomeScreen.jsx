@@ -26,22 +26,22 @@ export default function HomeScreen({ onNavigate }) {
               <span className="italic text-brand-primary font-medium">without the usual confusion.</span>
             </h1>
 
-            <p className="text-sm sm:text-base md:text-lg text-text-secondary max-w-2xl leading-relaxed">
-              Organise tenancy details, manage important rental documents and keep important rental records together with Rent Shield. An independent digital workspace designed for tenants, landlords, and property managers in Rajasthan.
+            <p className="text-sm sm:base md:text-lg text-text-secondary max-w-2xl leading-relaxed">
+              Organise tenancy details, manage important rental documents and keep accurate rental records together with NyaayOS. An independent digital workspace designed for tenants, landlords, and property managers in Rajasthan.
             </p>
 
             {/* CTAs */}
             <div className="flex flex-wrap items-center gap-3 sm:gap-4 pt-2">
               <button
                 onClick={() => onNavigate('screen-4-tenant-dashboard')}
-                className="px-6 py-3.5 rounded-lg bg-brand-primary hover:bg-brand-dark text-white font-semibold text-xs sm:text-sm transition-all shadow-sm hover:shadow inline-flex items-center gap-2"
+                className="px-6 py-3.5 rounded-xl bg-brand-primary hover:bg-brand-dark text-white font-semibold text-xs sm:text-sm transition-all shadow-sm hover:shadow active:scale-[0.98] inline-flex items-center gap-2"
               >
-                <span>Explore Rent Shield</span>
+                <span>Explore Tenancy Workspace</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button
                 onClick={() => onNavigate('screen-2-signin')}
-                className="px-6 py-3.5 rounded-lg bg-surface hover:bg-surface-subtle text-brand-primary font-semibold text-xs sm:text-sm border border-surface-border transition-all"
+                className="px-6 py-3.5 rounded-xl bg-surface hover:bg-surface-subtle text-brand-primary font-semibold text-xs sm:text-sm border border-surface-border transition-all active:scale-[0.98]"
               >
                 <span>Sign In to Workspace</span>
               </button>
@@ -59,11 +59,11 @@ export default function HomeScreen({ onNavigate }) {
               </div>
               <div>
                 <span className="text-[10px] sm:text-xs uppercase font-bold text-brand-secondary block tracking-wider">Privacy</span>
-                <span className="text-xs text-text-secondary">Encrypted Storage</span>
+                <span className="text-xs text-text-secondary">Document storage · Demo</span>
               </div>
               <div>
                 <span className="text-[10px] sm:text-xs uppercase font-bold text-brand-secondary block tracking-wider">Human Review</span>
-                <span className="text-xs text-text-secondary">Verified Advocates</span>
+                <span className="text-xs text-text-secondary">Advocate review · Demo</span>
               </div>
             </div>
           </div>
@@ -77,7 +77,7 @@ export default function HomeScreen({ onNavigate }) {
                     <Home className="w-4 h-4" />
                   </div>
                   <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-brand-secondary block">RENT SHIELD PREVIEW</span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-brand-secondary block">NYAAYOS DOSSIER PREVIEW</span>
                     <h3 className="font-serif text-base font-bold text-text-primary">Flat 402, Royal Palms</h3>
                   </div>
                 </div>
@@ -128,7 +128,7 @@ export default function HomeScreen({ onNavigate }) {
                   <MapPin className="w-3 h-3 text-brand-secondary" />
                   C-Scheme, Jaipur, Rajasthan
                 </span>
-                <span className="font-semibold text-emerald-800">Verified Tenancy Record #RJ-2025-402</span>
+                <span className="font-semibold text-emerald-800">Demo tenancy record · Example only</span>
               </div>
             </div>
           </div>
@@ -148,7 +148,7 @@ export default function HomeScreen({ onNavigate }) {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {/* Card 1: Rent Shield (ACTIVE) */}
+          {/* Card 1: NyaayOS Tenancy (ACTIVE) */}
           <div className="bg-surface rounded-2xl p-6 border-2 border-brand-primary shadow-md flex flex-col justify-between relative overflow-hidden group">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
@@ -160,23 +160,23 @@ export default function HomeScreen({ onNavigate }) {
                 </span>
               </div>
               <div>
-                <h3 className="font-serif text-xl font-bold text-text-primary">Rent Shield</h3>
+                <h3 className="font-serif text-xl font-bold text-text-primary">Tenancy Workspace</h3>
                 <p className="text-xs text-text-secondary mt-1.5 leading-relaxed">
-                  Tools for managing rental documentation, tenancy information and important records.
+                A preview of tools for organising rental documents and tenancy information. All records shown here are examples.
                 </p>
               </div>
               <ul className="text-xs space-y-1.5 text-text-primary pt-2 border-t border-surface-border">
                 <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-brand-secondary" /> Agreement drafting templates</li>
                 <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-brand-secondary" /> Payment &amp; receipt tracker</li>
-                <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-brand-secondary" /> Condition logging &amp; reminders</li>
+                <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-brand-secondary" /> Advocate review workspace · Demo</li>
               </ul>
             </div>
             <div className="pt-6">
               <button
                 onClick={() => onNavigate('screen-4-tenant-dashboard')}
-                className="w-full py-2.5 px-4 rounded-lg bg-brand-primary hover:bg-brand-dark text-white text-xs font-semibold transition-all flex items-center justify-center gap-1.5"
+                className="w-full py-2.5 px-4 rounded-xl bg-brand-primary hover:bg-brand-dark text-white text-xs font-semibold transition-all shadow-xs active:scale-[0.98] flex items-center justify-center gap-1.5"
               >
-                <span>Explore Rent Shield</span>
+                <span>Explore Workspace</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -271,12 +271,12 @@ export default function HomeScreen({ onNavigate }) {
         </div>
       </section>
 
-      {/* Section 3: How Rent Shield Works */}
+      {/* Section 3: How NyaayOS Works */}
       <section id="how-it-works" className="py-16 px-4 sm:px-6 bg-surface-subtle border-y border-surface-border">
         <div className="max-w-7xl mx-auto">
           <div className="max-w-2xl mb-12 space-y-1">
             <span className="text-xs font-bold uppercase tracking-wider text-brand-secondary block">Process Architecture</span>
-            <h2 className="font-serif text-3xl sm:text-4xl text-text-primary font-medium">How Rent Shield Operates</h2>
+            <h2 className="font-serif text-3xl sm:text-4xl text-text-primary font-medium">How NyaayOS Operates</h2>
             <p className="text-text-secondary text-xs sm:text-sm">A predictable, calm workflow to keep rental agreements and monthly records in complete order.</p>
           </div>
 
@@ -310,7 +310,7 @@ export default function HomeScreen({ onNavigate }) {
         <div className="text-center max-w-2xl mx-auto mb-12 space-y-1">
           <span className="text-xs font-bold uppercase tracking-wider text-brand-secondary block">Mutual Protection</span>
           <h2 className="font-serif text-3xl sm:text-4xl text-text-primary font-medium">Built for Both Parties</h2>
-          <p className="text-text-secondary text-xs sm:text-sm">Rent Shield provides clear, dedicated workspaces for tenants and landlords to prevent disputes.</p>
+          <p className="text-text-secondary text-xs sm:text-sm">NyaayOS provides clear, dedicated workspaces for tenants and landlords to prevent disputes.</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -439,7 +439,7 @@ export default function HomeScreen({ onNavigate }) {
           <div className="text-xs text-text-secondary space-y-1.5 leading-relaxed">
             <h5 className="font-bold text-text-primary text-sm">Regulatory Notice &amp; Disclaimer</h5>
             <p>
-              NyaayOS is an independent private technology platform providing digital documentation, storage, and record-keeping software. NyaayOS is not a law firm, does not provide legal advice, does not act as an escrow agent or banking intermediary, and is not affiliated with or endorsed by any government department, court, or rent tribunal.
+              NyaayOS is an independent private technology platform for document preparation and information. It is not a law firm, escrow agent, or banking intermediary, and is not affiliated with any government department, court, or rent tribunal. Documents shown in this demo are examples and have not been reviewed by an advocate.
             </p>
             <p className="text-brand-secondary font-medium">Currently serving Rajasthan only. Security deposits and rent amounts displayed are strictly user-recorded values.</p>
           </div>
@@ -452,7 +452,7 @@ export default function HomeScreen({ onNavigate }) {
           <div>
             <div className="flex items-baseline gap-1.5 mb-2">
               <span className="font-serif font-bold text-lg text-brand-primary">NyaayOS</span>
-              <span className="text-[9px] font-semibold uppercase px-1.5 py-0.5 bg-brand-light text-brand-primary rounded">Rent Shield</span>
+              <span className="text-[9px] font-semibold uppercase px-2 py-0.5 bg-brand-light text-brand-primary rounded-full">Rajasthan Portal</span>
             </div>
             <p className="leading-relaxed">Digital rental documentation and tenancy management.</p>
             <p className="text-brand-secondary font-medium mt-2">Currently available in Rajasthan.</p>
@@ -461,8 +461,8 @@ export default function HomeScreen({ onNavigate }) {
             <span className="font-bold text-text-primary block mb-2 uppercase tracking-wider text-[11px]">Navigation</span>
             <ul className="space-y-1.5">
               <li><button onClick={() => onNavigate('screen-1-homepage')} className="hover:underline">About NyaayOS</button></li>
-              <li><button onClick={() => onNavigate('screen-4-tenant-dashboard')} className="hover:underline">Rent Shield Portal</button></li>
-              <li><button onClick={() => onNavigate('screen-16-design-system')} className="hover:underline">Design System</button></li>
+              <li><button onClick={() => onNavigate('screen-4-tenant-dashboard')} className="hover:underline">Tenancy Portal</button></li>
+              <li><button onClick={() => onNavigate('screen-2-signin')} className="hover:underline">Sign In</button></li>
             </ul>
           </div>
           <div>
@@ -491,4 +491,6 @@ export default function HomeScreen({ onNavigate }) {
     </div>
   );
 }
+
+
 

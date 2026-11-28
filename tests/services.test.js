@@ -53,7 +53,8 @@ test('2. Auth Service enforces unverified status on advocate registration and bl
     password: 'password123',
     role: 'advocate'
   });
-  assert.equal(advocate.role, 'advocate');
+  assert.equal(advocate.role, 'tenant');
+  assert.equal(advocate.advocateStatus, 'pending');
   assert.equal(advocate.verifiedAdvocate, false, 'Advocate must not be self-verified');
 
   // Attempting to register with admin role must default to tenant
@@ -120,9 +121,9 @@ test('4. Tenancy Service saves canonical flat IDs and manages advocate review li
     notes: 'Reviewed against Rajasthan Rent Control Act provisions.'
   });
 
-  assert.equal(reviewResult.status, 'reviewed_by_advocate');
-  assert.equal(reviewResult.reviewedByAdvocateName, 'Adv. Rajeshwar Singh');
-  assert.equal(reviewResult.advocateBarRegNo, 'R/1429/2012');
+  assert.equal(reviewResult.status, 'demo_review');
+  assert.equal(reviewResult.reviewedByAdvocateName, null);
+  assert.equal(reviewResult.advocateBarRegNo, null);
 });
 
 test('5. Rent Record Service records payment with tenantId and non-escrow disclaimer', async () => {
@@ -199,7 +200,8 @@ test('7. Advocate Service dynamically updates assigned case and allows admin app
 
   // Admin approves advocate application
   const adminRes = await advocateService.adminApproveAdvocate('adv-applicant-99', 'admin-super-1');
-  assert.equal(adminRes.status, 'approved');
+  assert.equal(adminRes.status, 'demo_reviewed');
+  assert.equal(adminRes.verified, false);
   assert.equal(adminRes.advocateUid, 'adv-applicant-99');
 });
 
@@ -247,3 +249,4 @@ test('10. Document Service deleteDocument strictly validates documentId and oper
   assert.equal(res.success, true);
   assert.equal(res.documentId, 'doc-to-delete-1');
 });
+

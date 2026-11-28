@@ -5,7 +5,7 @@ import { rentRecordService } from '../services/rentRecordService';
 import { useAuth } from '../context/AuthContext';
 
 export default function RentRecordsScreen({ 
-  data, 
+  data = {}, 
   onNavigate, 
   currentRole, 
   onSwitchRole, 
@@ -14,10 +14,38 @@ export default function RentRecordsScreen({
   onPaymentAcknowledged
 }) {
   const { currentUser } = useAuth();
-  const [records, setRecords] = useState(data.rentRecords);
+  const rawRecords = Array.isArray(data?.rentRecords) && data.rentRecords.length > 0 
+    ? data.rentRecords 
+    : [
+        {
+          id: 'rec-oct-2026',
+          period: 'October 2026',
+          dueDate: '05 Oct 2026',
+          amountPaid: 18500,
+          amount: 18500,
+          datePaid: '03 Oct 2026',
+          mode: 'UPI (State Bank of India)',
+          reference: 'UPI/2026/894719',
+          status: 'Acknowledged',
+          receiptFile: 'Rent_Receipt_Oct_2026.pdf'
+        },
+        {
+          id: 'rec-sep-2026',
+          period: 'September 2026',
+          dueDate: '05 Sep 2026',
+          amountPaid: 18500,
+          amount: 18500,
+          datePaid: '04 Sep 2026',
+          mode: 'NEFT Transfer',
+          reference: 'NEFT/2026/091244',
+          status: 'Acknowledged',
+          receiptFile: 'Rent_Receipt_Sep_2026.pdf'
+        }
+      ];
+  const [records, setRecords] = useState(rawRecords);
   const [feedback, setFeedback] = useState('');
 
-  const totalPaid = records.reduce((sum, r) => sum + (Number(r.amountPaid) || 0), 0);
+  const totalPaid = (records || []).reduce((sum, r) => sum + (Number(r.amountPaid || r.amount) || 0), 0);
 
   const handleAcknowledge = async (recordId) => {
     try {
@@ -101,35 +129,35 @@ export default function RentRecordsScreen({
           </div>
 
           {/* Table */}
-          <div className="overflow-x-auto border border-surface-border rounded-xl">
-            <table className="w-full text-left text-xs min-w-[550px]">
-              <thead className="bg-surface-subtle text-text-secondary uppercase text-[10px] tracking-wider">
+          <div className="overflow-x-auto border border-surface-border rounded-2xl shadow-2xs bg-surface">
+            <table className="w-full text-left text-xs min-w-[600px]">
+              <thead className="bg-surface-subtle text-text-secondary uppercase text-[10px] font-bold tracking-wider border-b border-surface-border">
                 <tr>
-                  <th className="py-3 px-4">Billing Period</th>
-                  <th className="py-3 px-4">Due Date</th>
-                  <th className="py-3 px-4 text-right">Amount (Recorded)</th>
-                  <th className="py-3 px-4">Date Paid</th>
-                  <th className="py-3 px-4">Mode / Ref ID</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Receipt Slip</th>
+                  <th className="py-3.5 px-4">Billing Period</th>
+                  <th className="py-3.5 px-4">Due Date</th>
+                  <th className="py-3.5 px-4 text-right">Amount (Recorded)</th>
+                  <th className="py-3.5 px-4">Date Paid</th>
+                  <th className="py-3.5 px-4">Mode / Ref ID</th>
+                  <th className="py-3.5 px-4">Status</th>
+                  <th className="py-3.5 px-4 text-right">Receipt Slip</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-border">
-                {records.map((record) => (
-                  <tr key={record.id} className="hover:bg-surface-subtle/50 transition-colors">
-                    <td className="py-3 px-4 font-bold text-text-primary">{record.period}</td>
-                    <td className="py-3 px-4 text-text-secondary">{record.dueDate}</td>
-                    <td className="py-3 px-4 font-bold text-text-primary text-right numeral-tabular">
-                      ₹{Number(record.amountPaid).toLocaleString('en-IN')}
+                {(records || []).map((record, idx) => (
+                  <tr key={record.id || idx} className={`hover:bg-surface-subtle/50 transition-colors ${idx % 2 === 1 ? 'bg-surface-subtle/25' : 'bg-surface'}`}>
+                    <td className="py-3.5 px-4 font-bold text-text-primary">{record.period || 'Current Period'}</td>
+                    <td className="py-3.5 px-4 text-text-secondary">{record.dueDate || '5th of month'}</td>
+                    <td className="py-3.5 px-4 font-serif font-bold text-text-primary text-right numeral-tabular">
+                      ₹{Number(record.amountPaid || record.amount || 18500).toLocaleString('en-IN')}
                     </td>
-                    <td className="py-3 px-4 text-text-secondary">{record.datePaid}</td>
-                    <td className="py-3 px-4 text-text-secondary">{record.mode} • {record.reference}</td>
-                    <td className="py-3 px-4">
+                    <td className="py-3.5 px-4 text-text-secondary">{record.datePaid}</td>
+                    <td className="py-3.5 px-4 text-text-secondary text-[11px]">{record.mode} • {record.reference}</td>
+                    <td className="py-3.5 px-4">
                       <div className="flex items-center gap-1.5">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider ${
                           record.status === 'Acknowledged' 
-                            ? 'bg-brand-light text-brand-primary' 
-                            : 'bg-amber-100 text-amber-800'
+                            ? 'bg-brand-light text-brand-primary border border-brand-primary/20' 
+                            : 'bg-amber-50 text-amber-800 border border-amber-200'
                         }`}>
                           {record.status}
                         </span>
@@ -143,12 +171,13 @@ export default function RentRecordsScreen({
                         )}
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-right">
+                    <td className="py-3.5 px-4 text-right">
                       <button
                         onClick={() => onOpenFilePreview({ name: record.receiptFile, category: 'Rent Receipt' })}
-                        className="text-brand-secondary font-bold hover:underline"
+                        className="text-brand-secondary font-bold hover:underline active:scale-[0.98] inline-flex items-center gap-1"
                       >
-                        View Slip
+                        <FileText className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>View Slip</span>
                       </button>
                     </td>
                   </tr>
@@ -158,27 +187,27 @@ export default function RentRecordsScreen({
           </div>
 
           {/* Summary Box */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-2">
-            <div className="p-3 bg-surface-subtle rounded-xl border border-surface-border">
-              <span className="text-text-secondary uppercase text-[10px] font-bold block">Total Recorded Paid</span>
-              <span className="font-serif text-lg font-bold text-brand-primary block mt-0.5 numeral-tabular">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 text-xs pt-2">
+            <div className="p-4 bg-surface-subtle rounded-2xl border border-surface-border shadow-2xs">
+              <span className="text-text-secondary uppercase text-[10px] font-bold block tracking-wider">Total Recorded Paid</span>
+              <span className="font-serif text-xl font-bold text-brand-primary block mt-1 numeral-tabular">
                 ₹{totalPaid.toLocaleString('en-IN')}
               </span>
-              <span className="text-[11px] text-text-secondary">{records.length} Months on Record</span>
+              <span className="text-[11px] text-text-secondary">{records.length} Months on Ledger</span>
             </div>
-            <div className="p-3 bg-surface-subtle rounded-xl border border-surface-border">
-              <span className="text-text-secondary uppercase text-[10px] font-bold block">Next Rent Due</span>
-              <span className="font-serif text-lg font-bold text-text-primary block mt-0.5">
+            <div className="p-4 bg-surface-subtle rounded-2xl border border-surface-border shadow-2xs">
+              <span className="text-text-secondary uppercase text-[10px] font-bold block tracking-wider">Next Rent Due</span>
+              <span className="font-serif text-xl font-bold text-text-primary block mt-1">
                 05 February 2025
               </span>
               <span className="text-[11px] text-brand-secondary font-medium">₹28,500 agreed amount</span>
             </div>
-            <div className="p-3 bg-surface-subtle rounded-xl border border-surface-border">
-              <span className="text-text-secondary uppercase text-[10px] font-bold block">Receipts Attached</span>
-              <span className="font-serif text-lg font-bold text-text-primary block mt-0.5">
+            <div className="p-4 bg-surface-subtle rounded-2xl border border-surface-border shadow-2xs">
+              <span className="text-text-secondary uppercase text-[10px] font-bold block tracking-wider">Receipts Attached</span>
+              <span className="font-serif text-xl font-bold text-text-primary block mt-1">
                 {records.length} of {records.length}
               </span>
-              <span className="text-[11px] text-brand-secondary font-medium">Available for HRA download</span>
+              <span className="text-[11px] text-brand-secondary font-medium">Available for HRA claim</span>
             </div>
           </div>
         </div>
@@ -186,3 +215,5 @@ export default function RentRecordsScreen({
     </div>
   );
 }
+
+

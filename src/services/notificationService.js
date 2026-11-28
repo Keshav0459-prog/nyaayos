@@ -1,3 +1,4 @@
+import { transientStorage } from '../lib/transientStorage.js';
 import { 
   db, 
   isFirebaseConfigured, 
@@ -19,14 +20,14 @@ const LOCAL_STORAGE_KEY = 'nyaayos_notifications';
 export const notificationService = {
   _getLocalNotifications() {
     try {
-      if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
-        const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
+      if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
+        const stored = transientStorage.getItem(LOCAL_STORAGE_KEY);
         if (stored) return JSON.parse(stored);
       }
-      if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
+      if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
         try {
-          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(MOCK_DATA.notifications));
-        } catch {}
+          transientStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(MOCK_DATA.notifications));
+        } catch { /* Best-effort demo operation; the caller handles the failure. */ }
       }
       return MOCK_DATA.notifications;
     } catch {
@@ -36,8 +37,8 @@ export const notificationService = {
 
   _saveLocalNotifications(notifs) {
     try {
-      if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(notifs));
+      if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
+        transientStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(notifs));
       }
     } catch {
       // Ignore
@@ -57,7 +58,7 @@ export const notificationService = {
           return snapshot.docs.map(d => ({ id: d.id, notificationId: d.id, ...d.data() }));
         }
       } catch (err) {
-        console.warn('[NotificationService] Firestore read failed:', err);
+        console.warn('A background operation failed.');
       }
     }
 
@@ -103,7 +104,7 @@ export const notificationService = {
         });
         return { id: ref.id, notificationId: ref.id, ...newNotif };
       } catch (err) {
-        console.warn('[NotificationService] Firestore write failed:', err);
+        console.warn('A background operation failed.');
         newNotif.id = 'notif-' + Date.now();
         newNotif.notificationId = newNotif.id;
       }
@@ -155,7 +156,7 @@ export const notificationService = {
           serverTimestamp: serverTimestamp()
         });
       } catch (err) {
-        console.warn('[NotificationService] Firestore update failed:', err);
+        console.warn('A background operation failed.');
       }
     }
 
@@ -169,3 +170,6 @@ export const notificationService = {
     this._saveLocalNotifications(updated);
   }
 };
+
+
+

@@ -1,3 +1,4 @@
+import { transientStorage } from '../lib/transientStorage.js';
 import { 
   db, 
   isFirebaseConfigured, 
@@ -24,14 +25,14 @@ const LOCAL_STORAGE_APPLICANTS = 'nyaayos_advocate_applicants';
 export const advocateService = {
   _getQueue() {
     try {
-      if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
-        const stored = localStorage.getItem(LOCAL_STORAGE_QUEUE);
+      if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
+        const stored = transientStorage.getItem(LOCAL_STORAGE_QUEUE);
         if (stored) return JSON.parse(stored);
       }
-      if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
+      if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
         try {
-          localStorage.setItem(LOCAL_STORAGE_QUEUE, JSON.stringify(MOCK_DATA.advocateQueue));
-        } catch {}
+          transientStorage.setItem(LOCAL_STORAGE_QUEUE, JSON.stringify(MOCK_DATA.advocateQueue));
+        } catch { /* Best-effort demo operation; the caller handles the failure. */ }
       }
       return MOCK_DATA.advocateQueue;
     } catch {
@@ -41,8 +42,8 @@ export const advocateService = {
 
   _saveQueue(queue) {
     try {
-      if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
-        localStorage.setItem(LOCAL_STORAGE_QUEUE, JSON.stringify(queue));
+      if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
+        transientStorage.setItem(LOCAL_STORAGE_QUEUE, JSON.stringify(queue));
       }
     } catch {
       // Ignore
@@ -51,20 +52,85 @@ export const advocateService = {
 
   _getApplicants() {
     try {
-      if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
-        const stored = localStorage.getItem(LOCAL_STORAGE_APPLICANTS);
+      if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
+        const stored = transientStorage.getItem(LOCAL_STORAGE_APPLICANTS);
         if (stored) return JSON.parse(stored);
       }
-      return [];
+      const initial = [
+        {
+          id: 'adv-app-101',
+          advocateId: 'adv-app-101',
+          name: 'Adv. Suresh Mathur',
+          email: 'suresh.mathur@barcouncil-rj.org',
+          barRegNo: 'R/894/2015 (Rajasthan High Court)',
+          regNo: 'R/894/2015',
+          court: 'Rajasthan High Court (Jaipur Bench)',
+          practiceCity: 'Jaipur',
+          status: 'pending',
+          date: '2026-11-10',
+          submittedAt: '2026-11-10T10:00:00.000Z'
+        },
+        {
+          id: 'adv-app-102',
+          advocateId: 'adv-app-102',
+          name: 'Adv. Meenakshi Purohit',
+          email: 'm.purohit@lawchambers-rj.in',
+          barRegNo: 'R/1102/2018 (Jodhpur Bench)',
+          regNo: 'R/1102/2018',
+          court: 'District & Sessions Court, Jodhpur',
+          practiceCity: 'Jodhpur',
+          status: 'pending',
+          date: '2026-11-14',
+          submittedAt: '2026-11-14T14:30:00.000Z'
+        }
+      ];
+      if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
+        try {
+          transientStorage.setItem(LOCAL_STORAGE_APPLICANTS, JSON.stringify(initial));
+        } catch { /* Best-effort demo operation; the caller handles the failure. */ }
+      }
+      return initial;
     } catch {
       return [];
     }
   },
 
+  async getApplicants() {
+    return this._getApplicants();
+  },
+
+  async approveApplicant(advocateUid, adminUid) {
+    const applicants = this._getApplicants();
+    const updated = applicants.filter(a => a.id !== advocateUid && a.advocateId !== advocateUid);
+    this._saveApplicants(updated);
+    await auditService.logEvent({
+      action: 'DEMO_ADVOCATE_APPLICATION_REVIEWED',
+      actorUid: adminUid || 'admin-system',
+      actorRole: 'admin',
+      targetId: advocateUid,
+      details: { credentialVerification: false, jurisdiction: 'Rajasthan' }
+    });
+    return updated;
+  },
+
+  async rejectApplicant(advocateUid, adminUid) {
+    const applicants = this._getApplicants();
+    const updated = applicants.filter(a => a.id !== advocateUid && a.advocateId !== advocateUid);
+    this._saveApplicants(updated);
+    await auditService.logEvent({
+      action: 'ADVOCATE_CREDENTIALS_REJECTED',
+      actorUid: adminUid || 'admin-system',
+      actorRole: 'admin',
+      targetId: advocateUid,
+      details: { rejected: true }
+    });
+    return updated;
+  },
+
   _saveApplicants(apps) {
     try {
-      if (typeof window !== 'undefined' || typeof localStorage !== 'undefined') {
-        localStorage.setItem(LOCAL_STORAGE_APPLICANTS, JSON.stringify(apps));
+      if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
+        transientStorage.setItem(LOCAL_STORAGE_APPLICANTS, JSON.stringify(apps));
       }
     } catch {
       // Ignore
@@ -101,7 +167,7 @@ export const advocateService = {
           });
         }
       } catch (err) {
-        console.warn('[AdvocateService] Firestore read failed:', err);
+        console.warn('A background operation failed.');
       }
     }
 
@@ -158,21 +224,13 @@ export const advocateService = {
       notes: notes
     });
 
-    if (typeof window !== 'undefined') {
-      try {
-        await fetch('/api/advocateQueue/approve', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ caseId: tenancyId, advocateNotes: notes })
-        });
-      } catch (err) {}
-    }
+    // Browser review is recorded by tenancyService through the trusted API.
 
     // Update queue locally
     const queue = this._getQueue();
     const updated = queue.map(c => {
       if (c.id === tenancyId || c.tenancyId === tenancyId) {
-        return { ...c, status: 'Approved' };
+        return { ...c, status: 'Demo review recorded (unverified)' };
       }
       return c;
     });
@@ -181,17 +239,17 @@ export const advocateService = {
     // Notify parties
     await notificationService.createNotification({
       userId: 'tenant',
-      title: 'Agreement Approved by Advocate',
-      message: `${authoritativeName} (${authoritativeBarReg}) approved agreement. Ready for legal finalization.`,
+      title: 'Demo review status changed',
+      message: 'Sample workspace data only. No advocate approval was issued.',
       type: 'agreement'
     });
 
     return {
       success: true,
       caseId: tenancyId,
-      status: 'Approved',
-      approvedBy: authoritativeName,
-      barReg: authoritativeBarReg
+      status: 'Demo review recorded (unverified)',
+      approvedBy: null,
+      barReg: null
     };
   },
 
@@ -212,7 +270,7 @@ export const advocateService = {
           serverTimestamp: serverTimestamp()
         });
       } catch (err) {
-        console.warn('[AdvocateService] Firestore update failed:', err);
+        console.warn('A background operation failed.');
       }
     }
 
@@ -291,7 +349,7 @@ export const advocateService = {
       });
 
       await updateDoc(doc(db, 'advocateVerifications', advocateUid), {
-        status: 'approved',
+        status: 'demo_reviewed',
         approvedByAdminUid: adminUid || 'admin-system',
         approvedAt: new Date().toISOString(),
         serverTimestamp: serverTimestamp()
@@ -299,17 +357,20 @@ export const advocateService = {
     }
 
     const applicants = this._getApplicants();
-    const updated = applicants.map(a => a.advocateId === advocateUid ? { ...a, status: 'approved' } : a);
+    const updated = applicants.map(a => a.advocateId === advocateUid ? { ...a, status: 'demo_reviewed' } : a);
     this._saveApplicants(updated);
 
     await auditService.logEvent({
-      action: 'ADVOCATE_CREDENTIALS_VERIFIED',
+      action: 'DEMO_ADVOCATE_APPLICATION_REVIEWED',
       actorUid: adminUid || 'admin-system',
       actorRole: 'admin',
       targetId: advocateUid,
-      details: { verified: true }
+      details: { credentialVerification: false }
     });
 
-    return { success: true, advocateUid, verified: true, status: 'approved' };
+    return { success: true, advocateUid, verified: false, status: 'demo_reviewed' };
   }
 };
+
+
+

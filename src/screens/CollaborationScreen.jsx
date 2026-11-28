@@ -2,8 +2,21 @@ import React, { useState } from 'react';
 import { ArrowLeft, UserPlus, Check, Clock, Copy, Send } from 'lucide-react';
 import { AppSidebar } from '../components/Navigation';
 
-export default function CollaborationScreen({ data, onNavigate, currentRole, onSwitchRole }) {
-  const [invitations, setInvitations] = useState(data.invitations);
+export default function CollaborationScreen({ data = {}, onNavigate, currentRole, onSwitchRole }) {
+  const rawInvites = Array.isArray(data?.invitations) && data.invitations.length > 0
+    ? data.invitations
+    : [
+        {
+          id: 'inv-1',
+          name: 'Arjun Sharma',
+          email: 'arjun.sharma@example.com',
+          role: 'Tenant',
+          premises: 'Flat 402, Royal Palms, Jaipur',
+          dateSent: '01 Aug 2024',
+          status: 'Accepted'
+        }
+      ];
+  const [invitations, setInvitations] = useState(rawInvites);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState('Tenant');
   const [inviteProperty, setInviteProperty] = useState('Flat 402, Royal Palms');
@@ -22,7 +35,7 @@ export default function CollaborationScreen({ data, onNavigate, currentRole, onS
     };
     setInvitations([newInv, ...invitations]);
     setInviteEmail('');
-    alert(`Secure invitation link sent to ${inviteEmail}.`);
+    alert(`Demo only: no invitation was sent to ${inviteEmail}.`);
   };
 
   return (
@@ -94,7 +107,7 @@ export default function CollaborationScreen({ data, onNavigate, currentRole, onS
                 className="px-4 py-2 bg-brand-primary hover:bg-brand-dark text-white rounded-lg font-semibold flex items-center gap-1.5 shadow-2xs"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>Send Secure Invite</span>
+                <span>Preview invite · Demo</span>
               </button>
             </div>
           </form>
@@ -156,4 +169,6 @@ export default function CollaborationScreen({ data, onNavigate, currentRole, onS
     </div>
   );
 }
+
+
 

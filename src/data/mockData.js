@@ -18,8 +18,8 @@ export const MOCK_DATA = {
       securityDeposit: 57000,
       depositMonths: 2,
       depositStatus: "User-recorded on draft • Non-escrow",
-      agreementStatus: "Reviewed by Advocate",
-      advocateName: "Adv. Rajeshwar Singh (R/1429/2012)",
+      agreementStatus: "Demo draft · review pending",
+      advocateName: "Unassigned (demo)",
       landlord: {
         name: "Ramesh Chandra Mehta",
         email: "rcmehta@example.com",
@@ -41,7 +41,7 @@ export const MOCK_DATA = {
       deposit: 57000,
       status: "Occupied",
       tenantName: "Arjun Sharma",
-      agreementStatus: "Reviewed by Advocate"
+      agreementStatus: "Demo draft · review pending"
     },
     {
       id: "prop-2",
@@ -137,8 +137,8 @@ export const MOCK_DATA = {
       size: "2.4 MB",
       dateAdded: "22 Dec 2024",
       access: "Mutual (Tenant & Landlord)",
-      status: "Reviewed by Advocate",
-      verified: true
+      status: "Demo example · review pending",
+      verified: false
     },
     {
       id: "doc-2",
@@ -148,7 +148,7 @@ export const MOCK_DATA = {
       dateAdded: "01 Aug 2024",
       access: "Mutual (Tenant & Landlord)",
       status: "Recorded",
-      verified: true
+      verified: false
     },
     {
       id: "doc-3",
@@ -157,8 +157,8 @@ export const MOCK_DATA = {
       size: "512 KB",
       dateAdded: "01 Aug 2024",
       access: "Mutual (Tenant & Landlord)",
-      status: "Signed",
-      verified: true
+      status: "Demo preview · unsigned",
+      verified: false
     },
     {
       id: "doc-4",
@@ -167,8 +167,8 @@ export const MOCK_DATA = {
       size: "340 KB",
       dateAdded: "15 Jan 2025",
       access: "Private Tenant Vault",
-      status: "Verified",
-      verified: true
+      status: "Demo preview · unverified",
+      verified: false
     }
   ],
   advocateQueue: [
@@ -178,10 +178,10 @@ export const MOCK_DATA = {
       lessor: "Ramesh Chandra Mehta",
       lessee: "Arjun Sharma",
       term: "11 Months Residential",
-      status: "Reviewed by Advocate",
+      status: "Demo example · review pending",
       submissionDate: "20 Dec 2024",
-      advocate: "Adv. Rajeshwar Singh (R/1429/2012)",
-      clausesReviewed: 12
+      advocate: "Unassigned (demo)",
+      clausesReviewed: 0
     },
     {
       id: "case-108",
@@ -218,8 +218,8 @@ export const MOCK_DATA = {
   notifications: [
     {
       id: "notif-1",
-      title: "Advocate Review Completed",
-      message: "Adv. Rajeshwar Singh verified and approved Rental Agreement Draft v1.2 for Flat 402, Jaipur.",
+      title: "Demo review example",
+      message: "Sample data only. No advocate review or approval has occurred.",
       time: "2 hours ago",
       type: "advocate",
       read: false
@@ -242,4 +242,6 @@ export const MOCK_DATA = {
     }
   ]
 };
+
+
 

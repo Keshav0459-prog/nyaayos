@@ -1,6 +1,6 @@
 /**
- * NyaayOS Oracle Cloud Client Architecture
- * Firebase has been completely replaced with native Oracle Cloud REST endpoints & SQLite.
+ * Legacy Firebase compatibility stubs.
+ * The active backend is Express with SQLite; no cloud provider is configured here.
  * This module provides clean compatibility stubs so legacy Firebase SDK packages are 100% eliminated.
  */
 
@@ -14,9 +14,9 @@ export const isProduction = Boolean(
   env.MODE === 'production'
 );
 
-// Oracle Cloud Sovereign Backend is active
-export const isOracleBackend = true;
-export const isOracleCloud = true;
+// The Express API is local to this application; no cloud vendor is asserted.
+export const isExpressBackend = true;
+export const isCloudProviderConfigured = false;
 
 // Firebase is completely disabled
 export const isFirebaseConfigured = false;
@@ -67,3 +67,5 @@ export const uploadBytes = async () => {};
 
 export const getFunctions = () => null;
 export const httpsCallable = () => async () => ({ data: {} });
+
+

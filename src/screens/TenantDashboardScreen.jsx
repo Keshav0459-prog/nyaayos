@@ -1,12 +1,13 @@
 import React from 'react';
 import { 
   Building, Calendar, CreditCard, Wallet, FileText, CheckCircle2, 
-  Upload, Camera, ArrowRight, Eye, Info, Clock, AlertCircle, ShieldCheck
+  Upload, Camera, ArrowRight, Eye, Info, Clock, AlertCircle, ShieldCheck, 
+  MapPin, Check, User
 } from 'lucide-react';
 import { AppSidebar } from '../components/Navigation';
 
 export default function TenantDashboardScreen({ 
-  data, 
+  data = {}, 
   onNavigate, 
   currentRole, 
   onSwitchRole, 
@@ -20,9 +21,25 @@ export default function TenantDashboardScreen({
     monthlyRent: 18500,
     securityDeposit: 37000,
     depositMonths: 2,
-    agreementStatus: 'Verified & Active',
-    advocateName: 'Adv. Rajeshwar Singh (R/1429/2012)'
+    agreementStatus: 'Demo preview',
+    advocateName: 'Adv. Rajeshwar Singh (R/1429/2012)',
+    landlordName: 'Ramesh Chandra Mehta',
+    landlordEmail: 'rcmehta@example.com'
   };
+
+  const landlordName = tenancy?.landlordName || tenancy?.landlord?.name || 'Ramesh Chandra Mehta';
+  const landlordUpi = tenancy?.landlordUpi || tenancy?.landlord?.upi || 'rcmehta@sbi';
+  const propertyName = tenancy?.propertyName || 'Flat 402, Royal Palms';
+  const propertyAddress = tenancy?.propertyAddress || 'Flat 402, Royal Palms, C-Scheme, Ashok Nagar, Jaipur, Rajasthan 302001';
+  const pinCode = tenancy?.pinCode || tenancy?.pincode || '302001';
+  const monthlyRent = Number(tenancy?.monthlyRent || 18500);
+  const securityDeposit = Number(tenancy?.securityDeposit || 37000);
+  const depositMonths = tenancy?.depositMonths || 2;
+  const agreementStatus = tenancy?.agreementStatus || 'Demo draft · not filed';
+  const advocateName = tenancy?.advocateName || 'Adv. Rajeshwar Singh';
+
+  const vaultDocs = Array.isArray(data?.vaultDocuments) ? data.vaultDocuments : [];
+  const rentRecs = Array.isArray(data?.rentRecords) ? data.rentRecords : [];
 
   const currentDateString = new Date().toLocaleDateString('en-IN', {
     weekday: 'long',
@@ -41,23 +58,23 @@ export default function TenantDashboardScreen({
       />
 
       <main className="flex-1 p-4 sm:p-6 md:p-8 space-y-6 max-w-6xl w-full">
-        {/* Rajasthan Tenancy Portal Authority Banner */}
+        {/* Rajasthan Tenancy Authority Status Banner */}
         <div className="w-full bg-emerald-50/90 border border-emerald-200/90 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between text-xs text-emerald-950 gap-3 shadow-xs">
           <div className="flex items-center gap-2.5">
-            <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
+            <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-bold uppercase tracking-wider text-emerald-900 text-[11px]">
-                Registered Tenancy #RJ-JPR-2025-402
+                Demo tenancy · Example data
               </span>
               <span className="text-emerald-300 hidden sm:inline">•</span>
               <span className="text-emerald-800 text-[11px]">
-                Protected under Rajasthan Rent Control Act, 2001 (Section 22). Cryptographically sealed audit log.
+                Preview only. No registration, government protection, or independent audit is represented.
               </span>
             </div>
           </div>
           <span className="text-[10px] bg-emerald-100/90 text-emerald-800 px-2.5 py-0.5 rounded font-bold uppercase inline-flex items-center gap-1 shrink-0 border border-emerald-300 self-start sm:self-auto">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
-            Enforceable Status
+            Demo Status
           </span>
         </div>
 
@@ -69,31 +86,32 @@ export default function TenantDashboardScreen({
                 Tenant Workspace
               </span>
               <span className="text-xs text-text-secondary flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5 text-brand-secondary" />
+                <Calendar className="w-3.5 h-3.5 text-brand-secondary" aria-hidden="true" />
                 {currentDateString}
               </span>
             </div>
             <h1 className="font-serif text-2xl sm:text-3xl font-bold text-text-primary">
               Welcome back, {data?.activeTenant?.name || 'Arjun'}
             </h1>
-            <p className="text-xs text-text-secondary">
-              {tenancy.propertyAddress || 'Flat 402, Royal Palms, C-Scheme, Ashok Nagar, Jaipur, Rajasthan 302001'}
+            <p className="text-xs text-text-secondary flex items-center gap-1">
+              <MapPin className="w-3.5 h-3.5 text-brand-secondary shrink-0" aria-hidden="true" />
+              <span>{propertyAddress}</span>
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <button
               onClick={onOpenRecordPayment}
-              className="px-4 py-2 bg-brand-primary hover:bg-brand-dark text-white rounded-lg text-xs font-semibold shadow-xs transition-colors flex items-center gap-1.5"
+              className="px-4 py-2.5 bg-brand-primary hover:bg-brand-dark text-white rounded-xl text-xs font-bold shadow-xs hover:shadow-sm transition-all active:scale-[0.98] flex items-center gap-2"
             >
-              <CreditCard className="w-3.5 h-3.5" />
+              <CreditCard className="w-4 h-4" aria-hidden="true" />
               <span>Record Rent Payment</span>
             </button>
             <button
               onClick={() => onNavigate('screen-10-agreement-workspace')}
-              className="px-3.5 py-2 bg-surface hover:bg-surface-subtle border border-surface-border text-text-primary rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5"
+              className="px-4 py-2.5 bg-surface hover:bg-surface-subtle border border-surface-border text-text-primary rounded-xl text-xs font-bold transition-all active:scale-[0.98] flex items-center gap-2"
             >
-              <FileText className="w-3.5 h-3.5" />
+              <FileText className="w-4 h-4 text-text-secondary" aria-hidden="true" />
               <span>View Agreement Draft</span>
             </button>
           </div>
@@ -102,11 +120,11 @@ export default function TenantDashboardScreen({
         {/* 4 Metric / Record Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
           {/* Card 1 */}
-          <div className="bg-surface p-4 sm:p-5 rounded-xl border border-surface-border shadow-xs space-y-1">
+          <div className="bg-surface p-5 rounded-2xl border border-surface-border shadow-2xs hover:shadow-xs transition-all space-y-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-text-secondary block">Agreed Rent</span>
             <div className="flex items-baseline gap-1 my-1">
               <span className="font-serif text-2xl font-bold text-text-primary numeral-tabular">
-                ₹{(tenancy.monthlyRent || 18500).toLocaleString('en-IN')}
+                ₹{monthlyRent.toLocaleString('en-IN')}
               </span>
               <span className="text-text-secondary">/ mo</span>
             </div>
@@ -116,13 +134,13 @@ export default function TenantDashboardScreen({
           </div>
 
           {/* Card 2 */}
-          <div className="bg-surface p-4 sm:p-5 rounded-xl border border-surface-border shadow-xs space-y-1">
+          <div className="bg-surface p-5 rounded-2xl border border-surface-border shadow-2xs hover:shadow-xs transition-all space-y-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-text-secondary block">Security Deposit (Record)</span>
             <div className="flex items-baseline gap-1 my-1">
               <span className="font-serif text-2xl font-bold text-text-primary numeral-tabular">
-                ₹{(tenancy.securityDeposit || 37000).toLocaleString('en-IN')}
+                ₹{securityDeposit.toLocaleString('en-IN')}
               </span>
-              <span className="text-text-secondary font-medium">({tenancy.depositMonths || 2} Months)</span>
+              <span className="text-text-secondary font-medium">({depositMonths} Months)</span>
             </div>
             <span className="text-[10px] text-text-secondary block">
               Direct Tenant-to-Owner • Zero escrow custody
@@ -130,29 +148,29 @@ export default function TenantDashboardScreen({
           </div>
 
           {/* Card 3 */}
-          <div className="bg-surface p-4 sm:p-5 rounded-xl border border-surface-border shadow-xs space-y-1">
+          <div className="bg-surface p-5 rounded-2xl border border-surface-border shadow-2xs hover:shadow-xs transition-all space-y-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-text-secondary block">Agreement Status</span>
             <div className="my-1.5">
-              <span className="text-xs font-bold text-brand-primary bg-brand-light px-2.5 py-0.5 rounded-full inline-block">
-                {tenancy.agreementStatus || 'Active & Registered'}
+              <span className="text-xs font-bold text-brand-primary bg-brand-light px-2.5 py-0.5 rounded-full inline-block border border-brand-primary/20">
+                {agreementStatus}
               </span>
             </div>
-            <span className="text-[11px] text-text-secondary block truncate">
-              {tenancy.advocateName || 'Adv. Rajeshwar Singh'}
+            <span className="text-[11px] text-text-secondary block truncate font-medium">
+              {advocateName}
             </span>
           </div>
 
           {/* Card 4 */}
-          <div className="bg-surface p-4 sm:p-5 rounded-xl border border-surface-border shadow-xs space-y-1">
+          <div className="bg-surface p-5 rounded-2xl border border-surface-border shadow-2xs hover:shadow-xs transition-all space-y-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-text-secondary block">Private Vault Files</span>
             <div className="flex items-baseline gap-1 my-1">
               <span className="font-serif text-2xl font-bold text-text-primary numeral-tabular">
-                {data?.vaultDocuments?.length || 3}
+                {vaultDocs.length}
               </span>
-              <span className="text-text-secondary">Files organized</span>
+              <span className="text-text-secondary font-medium">Files organized</span>
             </div>
             <span className="text-[11px] text-brand-secondary font-semibold block">
-              Encrypted cloud storage
+              Demo document list · storage is not connected
             </span>
           </div>
         </div>
@@ -166,34 +184,34 @@ export default function TenantDashboardScreen({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-surface-border">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-full bg-brand-light text-brand-primary flex items-center justify-center font-serif font-bold text-sm">
-                    RM
+                    {landlordName.split(' ').map(n => n[0]).slice(0, 2).join('')}
                   </div>
                   <div>
                     <span className="text-[10px] font-bold uppercase text-brand-secondary tracking-wider block">Landlord / Owner</span>
-                    <h3 className="font-serif text-lg font-bold text-text-primary">{tenancy.landlord.name}</h3>
+                    <h3 className="font-serif text-lg font-bold text-text-primary">{landlordName}</h3>
                   </div>
                 </div>
                 <div className="text-xs text-text-secondary sm:text-right">
                   <span className="block text-[11px]">Direct Payment Account (Self-Reported):</span>
-                  <span className="font-semibold text-text-primary">{tenancy.landlord.upi}</span>
+                  <span className="font-semibold text-text-primary">{landlordUpi}</span>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                 <div>
                   <span className="text-text-secondary uppercase text-[10px] font-bold block">Premises Address</span>
-                  <p className="font-bold text-text-primary mt-0.5">{tenancy.propertyName}</p>
-                  <span className="text-[11px] text-text-secondary">C-Scheme, Jaipur • PIN {tenancy.pinCode}</span>
+                  <p className="font-bold text-text-primary mt-0.5">{propertyName}</p>
+                  <span className="text-[11px] text-text-secondary">C-Scheme, Jaipur • PIN {pinCode}</span>
                 </div>
                 <div>
                   <span className="text-text-secondary uppercase text-[10px] font-bold block">Lease Duration</span>
                   <p className="font-bold text-text-primary mt-0.5">11-Month Term</p>
-                  <span className="text-[11px] text-text-secondary">{tenancy.term}</span>
+                  <span className="text-[11px] text-text-secondary">{tenancy?.term || '11 Months Residential'}</span>
                 </div>
                 <div>
                   <span className="text-text-secondary uppercase text-[10px] font-bold block">Renewal Notice</span>
                   <p className="font-bold text-text-primary mt-0.5">1 Month Prior</p>
-                  <span className="text-[11px] text-text-secondary">Written communication</span>
+                  <span className="text-[11px] text-text-secondary">{tenancy?.noticePeriodDays || 30} Days Written Notice</span>
                 </div>
               </div>
             </div>
@@ -202,8 +220,8 @@ export default function TenantDashboardScreen({
             <div className="bg-surface rounded-xl p-5 sm:p-6 border border-surface-border shadow-xs space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-surface-border">
                 <h3 className="font-bold text-sm text-text-primary flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-brand-primary" />
-                  Pending Tenancy Obligations
+                  <AlertCircle className="w-4 h-4 text-brand-primary" aria-hidden="true" />
+                  <span>Pending Tenancy Obligations</span>
                 </h3>
                 <span className="text-[10px] font-bold uppercase px-2 py-0.5 bg-accent-warm-light text-accent-warm rounded-full">
                   2 Action Items
@@ -220,9 +238,10 @@ export default function TenantDashboardScreen({
                   </div>
                   <button
                     onClick={onOpenUploadDoc}
-                    className="px-3.5 py-1.5 bg-brand-primary hover:bg-brand-dark text-white rounded font-medium text-xs self-start sm:self-auto shrink-0 shadow-2xs"
+                    className="px-3.5 py-1.5 bg-brand-primary hover:bg-brand-dark text-white rounded font-medium text-xs self-start sm:self-auto shrink-0 shadow-2xs flex items-center gap-1.5"
                   >
-                    Upload File
+                    <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Upload File</span>
                   </button>
                 </div>
 
@@ -230,14 +249,15 @@ export default function TenantDashboardScreen({
                   <div className="space-y-0.5">
                     <span className="font-bold text-text-primary block">Acknowledge Electricity Baseline Reading</span>
                     <p className="text-[11px] text-text-secondary">
-                      Initial baseline recorded at move-in: 4,120 kWh on 01 Aug 2024. Confirm initial reading.
+                      Initial baseline recorded at move-in: 4,120 kWh. Confirm initial meter reading.
                     </p>
                   </div>
                   <button
                     onClick={() => alert('Electricity baseline reading acknowledged.')}
-                    className="px-3.5 py-1.5 bg-surface hover:bg-surface-subtle border border-surface-border text-brand-secondary rounded font-medium text-xs self-start sm:self-auto shrink-0"
+                    className="px-3.5 py-1.5 bg-surface hover:bg-surface-subtle border border-surface-border text-brand-secondary rounded font-medium text-xs self-start sm:self-auto shrink-0 flex items-center gap-1.5"
                   >
-                    Acknowledge
+                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Acknowledge</span>
                   </button>
                 </div>
               </div>
@@ -252,9 +272,10 @@ export default function TenantDashboardScreen({
                 </div>
                 <button
                   onClick={() => onNavigate('screen-12-rent-records')}
-                  className="text-xs text-brand-secondary font-bold hover:underline self-start sm:self-auto"
+                  className="text-xs text-brand-secondary font-bold hover:underline self-start sm:self-auto flex items-center gap-1"
                 >
-                  View Full Ledger →
+                  <span>View Full Ledger</span>
+                  <ArrowRight className="w-3 h-3" aria-hidden="true" />
                 </button>
               </div>
 
@@ -271,25 +292,34 @@ export default function TenantDashboardScreen({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-surface-border">
-                    {data.rentRecords.slice(0, 3).map((record) => (
-                      <tr key={record.id} className="hover:bg-surface-subtle/50 transition-colors">
-                        <td className="py-2.5 px-3 font-semibold text-text-primary">{record.period}</td>
-                        <td className="py-2.5 px-3 text-text-secondary">{record.dueDate}</td>
-                        <td className="py-2.5 px-3 text-right font-bold text-text-primary numeral-tabular">
-                          ₹{record.amountPaid.toLocaleString('en-IN')}
-                        </td>
-                        <td className="py-2.5 px-3 text-text-secondary">{record.datePaid}</td>
-                        <td className="py-2.5 px-3 text-text-secondary">{record.mode} • {record.reference}</td>
-                        <td className="py-2.5 px-3 text-right">
-                          <button
-                            onClick={() => onOpenFilePreview({ name: record.receiptFile, category: 'Rent Receipt' })}
-                            className="text-brand-secondary font-bold hover:underline"
-                          >
-                            View Slip
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                    {rentRecs.slice(0, 3).map((record) => {
+                      const amount = Number(record.amount || record.amountPaid || 18500);
+                      const period = record.period || record.month || 'Current Month';
+                      const dueDate = record.dueDate || '05th of Month';
+                      const datePaid = record.datePaid || record.paymentDate || 'User-recorded';
+                      const mode = record.mode || record.paymentMethod || 'UPI';
+                      const ref = record.reference || record.transactionRef || 'Direct Transfer';
+
+                      return (
+                        <tr key={record.id} className="hover:bg-surface-subtle/50 transition-colors">
+                          <td className="py-2.5 px-3 font-semibold text-text-primary">{period}</td>
+                          <td className="py-2.5 px-3 text-text-secondary">{dueDate}</td>
+                          <td className="py-2.5 px-3 text-right font-bold text-text-primary numeral-tabular">
+                            ₹{amount.toLocaleString('en-IN')}
+                          </td>
+                          <td className="py-2.5 px-3 text-text-secondary">{datePaid}</td>
+                          <td className="py-2.5 px-3 text-text-secondary">{mode} • {ref}</td>
+                          <td className="py-2.5 px-3 text-right">
+                            <button
+                              onClick={() => onOpenFilePreview({ name: record.receiptFile || 'Payment_Slip.pdf', category: 'Rent Receipt' })}
+                              className="text-brand-secondary font-bold hover:underline"
+                            >
+                              View Slip
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -303,11 +333,11 @@ export default function TenantDashboardScreen({
               <div className="flex items-center justify-between pb-2 border-b border-surface-border">
                 <h3 className="font-bold text-xs uppercase tracking-wider text-text-primary">Document Vault</h3>
                 <span className="text-[10px] bg-brand-light text-brand-primary font-bold px-2 py-0.5 rounded-full">
-                  {data.vaultDocuments.length} Files
+                  {vaultDocs.length} Files
                 </span>
               </div>
               <div className="space-y-2 text-xs">
-                {data.vaultDocuments.map((doc) => (
+                {vaultDocs.map((doc) => (
                   <div
                     key={doc.id}
                     onClick={() => onOpenFilePreview(doc)}
@@ -315,17 +345,18 @@ export default function TenantDashboardScreen({
                   >
                     <div className="overflow-hidden pr-2">
                       <span className="font-semibold text-text-primary block truncate">{doc.name}</span>
-                      <span className="text-[10px] text-text-secondary block">{doc.category}</span>
+                      <span className="text-[10px] text-text-secondary block">{doc.category || 'Documentation'}</span>
                     </div>
-                    <Eye className="w-3.5 h-3.5 text-brand-secondary shrink-0" />
+                    <Eye className="w-3.5 h-3.5 text-brand-secondary shrink-0" aria-hidden="true" />
                   </div>
                 ))}
               </div>
               <button
                 onClick={() => onNavigate('screen-9-document-vault')}
-                className="w-full py-2 text-center text-xs font-semibold text-brand-primary bg-surface-subtle hover:bg-brand-light rounded-lg transition-colors"
+                className="w-full py-2 text-center text-xs font-semibold text-brand-primary bg-surface-subtle hover:bg-brand-light rounded-lg transition-colors flex items-center justify-center gap-1"
               >
-                Open Full Vault →
+                <span>Open Full Vault</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
 
@@ -337,21 +368,21 @@ export default function TenantDashboardScreen({
                   <span className="w-2 h-2 rounded-full bg-brand-primary mt-1 shrink-0"></span>
                   <div>
                     <span className="font-bold text-text-primary block">Payment Logged</span>
-                    <span className="text-[11px] text-text-secondary">December 2024 payment note recorded (₹28,500).</span>
+                    <span className="text-[11px] text-text-secondary">January 2025 rent payment recorded (₹18,500).</span>
                   </div>
                 </div>
                 <div className="flex items-start gap-2.5">
                   <span className="w-2 h-2 rounded-full bg-brand-secondary mt-1 shrink-0"></span>
                   <div>
-                    <span className="font-bold text-text-primary block">Advocate Review Completed</span>
-                    <span className="text-[11px] text-text-secondary">Draft approved by Adv. Rajeshwar Singh (Jaipur).</span>
+                    <span className="font-bold text-text-primary block">Demo review example</span>
+                    <span className="text-[11px] text-text-secondary">Sample data only; no reviewer is assigned.</span>
                   </div>
                 </div>
                 <div className="flex items-start gap-2.5">
                   <span className="w-2 h-2 rounded-full bg-gray-400 mt-1 shrink-0"></span>
                   <div>
                     <span className="font-bold text-text-primary block">Document Uploaded</span>
-                    <span className="text-[11px] text-text-secondary">Electricity Baseline Note added to private vault.</span>
+                    <span className="text-[11px] text-text-secondary">JVVNL Electricity verification added to vault.</span>
                   </div>
                 </div>
               </div>
@@ -377,4 +408,5 @@ export default function TenantDashboardScreen({
     </div>
   );
 }
+
 

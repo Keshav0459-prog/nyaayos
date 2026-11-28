@@ -13,7 +13,7 @@ export default function CreateTenancyWizardScreen({ onNavigate, currentRole, onS
   const [rent, setRent] = useState(28500);
   const [deposit, setDeposit] = useState(57000);
   const [dueDay, setDueDay] = useState('5th of each month');
-  const [refundDays, setRefundDays] = useState('Within 15 days of vacant handover');
+  const [refundDays, setRefundDays] = useState('Within one month after vacating (Section 22F default)');
   const [maintenance, setMaintenance] = useState('Tenant pays directly to society / RWA');
   const [escalation, setEscalation] = useState('5% increase upon 11-month renewal');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -210,7 +210,7 @@ export default function CreateTenancyWizardScreen({ onNavigate, currentRole, onS
                       onChange={(e) => setRefundDays(e.target.value)}
                       className="w-full px-3 py-2 text-xs rounded-lg border border-surface-border bg-surface focus:ring-1 focus:ring-brand-primary focus:outline-none"
                     >
-                      <option>Within 15 days of vacant handover</option>
+                      <option>Within one month after vacating (Section 22F default)</option>
                       <option>Within 30 days of vacant handover</option>
                       <option>Upon key handover</option>
                     </select>
@@ -285,3 +285,5 @@ export default function CreateTenancyWizardScreen({ onNavigate, currentRole, onS
     </div>
   );
 }
+
+

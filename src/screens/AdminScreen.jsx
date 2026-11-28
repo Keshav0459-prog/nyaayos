@@ -25,7 +25,7 @@ export default function AdminScreen({ onNavigate, currentRole, onSwitchRole }) {
     const updated = await advocateService.approveApplicant(id, currentUser?.uid || 'admin-default');
     setAdvocateApplicants(updated);
     setAuditLogs(auditService.getRecentLocalLogs().slice(0, 5));
-    setFeedback(`${name} has been verified and granted Advocate Reviewer access.`);
+    setFeedback(`Demo only: the sample application for ${name} was marked for review. No account role was changed.`);
     setTimeout(() => setFeedback(''), 4000);
   };
 
@@ -62,7 +62,7 @@ export default function AdminScreen({ onNavigate, currentRole, onSwitchRole }) {
               </div>
             </div>
             <span className="text-[10px] font-bold uppercase px-3 py-1 bg-red-100 text-red-800 rounded-full self-start sm:self-auto">
-              Restricted Admin Area
+              Demo Administration · No roles are changed
             </span>
           </div>
 
@@ -95,7 +95,7 @@ export default function AdminScreen({ onNavigate, currentRole, onSwitchRole }) {
             <div className="p-3.5 bg-surface-subtle rounded-xl border border-surface-border">
               <span className="text-[10px] uppercase font-bold text-text-secondary block">Standard Clauses</span>
               <span className="font-serif text-2xl font-bold text-text-primary block mt-0.5">24</span>
-              <span className="text-[10px] text-brand-secondary">Rajasthan Compliant</span>
+              <span className="text-[10px] text-brand-secondary">Demo panel · No legal validation</span>
             </div>
           </div>
 
@@ -118,29 +118,34 @@ export default function AdminScreen({ onNavigate, currentRole, onSwitchRole }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-border">
-                  {advocateApplicants.length > 0 ? (
-                    advocateApplicants.map((app) => (
-                      <tr key={app.id} className="hover:bg-surface-subtle/40 transition-colors">
-                        <td className="py-2.5 px-3 font-bold text-text-primary">{app.name}</td>
-                        <td className="py-2.5 px-3 text-text-secondary">{app.regNo}</td>
-                        <td className="py-2.5 px-3 text-text-secondary">{app.court}</td>
-                        <td className="py-2.5 px-3 text-text-secondary">{app.date}</td>
-                        <td className="py-2.5 px-3 text-right space-x-2">
-                          <button
-                            onClick={() => handleApprove(app.id, app.name)}
-                            className="px-2.5 py-1 bg-brand-primary hover:bg-brand-dark text-white rounded text-[11px] font-bold"
-                          >
-                            Verify &amp; Approve
-                          </button>
-                          <button
-                            onClick={() => handleReject(app.id, app.name)}
-                            className="px-2.5 py-1 border border-surface-border text-red-600 rounded text-[11px] hover:bg-red-50"
-                          >
-                            Reject
-                          </button>
-                        </td>
-                      </tr>
-                    ))
+                  {(advocateApplicants || []).length > 0 ? (
+                    advocateApplicants.map((app) => {
+                      const appId = app.id || app.advocateId;
+                      return (
+                        <tr key={appId} className="hover:bg-surface-subtle/40 transition-colors">
+                          <td className="py-2.5 px-3 font-bold text-text-primary">{app.name}</td>
+                          <td className="py-2.5 px-3 text-text-secondary">{app.regNo || app.barRegNo || 'Bar Council RJ'}</td>
+                          <td className="py-2.5 px-3 text-text-secondary">{app.court || app.practiceCity || 'Rajasthan'}</td>
+                          <td className="py-2.5 px-3 text-text-secondary">
+                            {app.date || (app.submittedAt ? new Date(app.submittedAt).toLocaleDateString('en-IN') : 'Pending')}
+                          </td>
+                          <td className="py-2.5 px-3 text-right space-x-2">
+                            <button
+                              onClick={() => handleApprove(appId, app.name)}
+                              className="px-2.5 py-1 bg-brand-primary hover:bg-brand-dark text-white rounded text-[11px] font-bold"
+                            >
+                              Mark demo reviewed
+                            </button>
+                            <button
+                              onClick={() => handleReject(appId, app.name)}
+                              className="px-2.5 py-1 border border-surface-border text-red-600 rounded text-[11px] hover:bg-red-50"
+                            >
+                              Reject
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
                   ) : (
                     <tr>
                       <td colSpan="5" className="py-6 text-center text-text-secondary">
@@ -191,7 +196,7 @@ export default function AdminScreen({ onNavigate, currentRole, onSwitchRole }) {
                   <span className="text-brand-secondary font-bold text-[10px]">Active Template</span>
                 </div>
                 <p className="text-[11px] text-text-secondary leading-relaxed">
-                  Standard clause limiting deductions to documented damages beyond reasonable wear-and-tear, requiring refund within 15 days of key handover.
+                  Draft information only: Section 22F says the default deposit is one month’s rent unless the agreement says otherwise, with refund within one month after vacating. Deductions are limited to amounts the tenant actually owes.
                 </p>
               </div>
 
@@ -211,3 +216,5 @@ export default function AdminScreen({ onNavigate, currentRole, onSwitchRole }) {
     </div>
   );
 }
+
+

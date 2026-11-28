@@ -2,8 +2,28 @@ import React, { useState } from 'react';
 import { ArrowLeft, Bell, Check, Gavel, Receipt, Calendar } from 'lucide-react';
 import { AppSidebar } from '../components/Navigation';
 
-export default function NotificationsScreen({ data, onNavigate, currentRole, onSwitchRole }) {
-  const [notifications, setNotifications] = useState(data.notifications);
+export default function NotificationsScreen({ data = {}, onNavigate, currentRole, onSwitchRole }) {
+  const rawNotifs = Array.isArray(data?.notifications) && data.notifications.length > 0
+    ? data.notifications
+    : [
+        {
+          id: 'notif-1',
+          type: 'advocate',
+          title: 'Advocate Review In Progress',
+          message: 'Demo example only. No advocate review has occurred.',
+          time: '2 hours ago',
+          read: false
+        },
+        {
+          id: 'notif-2',
+          type: 'payment',
+          title: 'Demo rent receipt preview',
+          message: 'Sample ledger entry only; no payment verification or signed receipt exists.',
+          time: '3 days ago',
+          read: true
+        }
+      ];
+  const [notifications, setNotifications] = useState(rawNotifs);
 
   const markAllRead = () => {
     setNotifications(notifications.map(n => ({ ...n, read: true })));
@@ -70,4 +90,6 @@ export default function NotificationsScreen({ data, onNavigate, currentRole, onS
     </div>
   );
 }
+
+
 

@@ -1,4 +1,6 @@
-# NyaayOS Canonical Firestore & Storage Schema
+# Legacy proposal: Firebase schema (not active in this checkout)
+
+> This document describes a proposed Firebase model only. The current application uses Express and SQLite; no Firebase project, rules, or functions are configured. Do not use this document as an implementation or security source unless a separately approved migration begins.
 **Jurisdiction:** Rajasthan, India (Active Module: Rent Shield)
 **Enforcement:** authoritatively validated by `firestore.rules` and `storage.rules`.
 
