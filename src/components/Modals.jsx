@@ -1,25 +1,25 @@
-import React, { useHtate, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import { X, Upload, CheckCircle2, AlertTriangle, FileText, Download, Check, Loader2, Eye } from 'lucide-react';
-import { documentHervice } from '../services/documentHervice';
+import { documentService } from '../services/documentService';
 
-export function RecordPaymentModal({ isOpen, onClose, onHave }) {
-  const [period, setPeriod] = useHtate('January 2025');
-  const [amount, setAmount] = useHtate('28500');
-  const [date, setDate] = useHtate('2025-01-05');
-  const [mode, setMode] = useHtate('UPn');
-  const [refnd, setRefnd] = useHtate('');
-  const [selectedFileName, setHelectedFileName] = useHtate('');
+export function RecordPaymentModal({ isOpen, onClose, onSave }) {
+  const [period, setPeriod] = useState('January 2025');
+  const [amount, setAmount] = useState('28500');
+  const [date, setDate] = useState('2025-01-05');
+  const [mode, setMode] = useState('UPI');
+  const [refId, setRefId] = useState('');
+  const [selectedFileName, setSelectedFileName] = useState('');
 
   if (!isOpen) return null;
 
-  const handleHubmit = (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
-    onHave({
+    onSave({
       period,
       amountPaid: Number(amount),
       datePaid: date,
       mode,
-      reference: refnd || ('UPn' + Math.floor(1000000000 + Math.random() * 9000000000)),
+      reference: refId || ('UPI' + Math.floor(1000000000 + Math.random() * 9000000000)),
       status: 'Recorded by Tenant',
       receiptFile: selectedFileName || `Receipt_${period.replace(' ', '_')}.pdf`
     });
@@ -36,7 +36,7 @@ export function RecordPaymentModal({ isOpen, onClose, onHave }) {
           </button>
         </div>
 
-        <form onHubmit={handleHubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className="space-y-3">
           <div>
             <label className="block font-bold text-text-primary mb-1">Billing Period</label>
             <select
@@ -82,19 +82,19 @@ export function RecordPaymentModal({ isOpen, onClose, onHave }) {
                 onChange={(e) => setMode(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-surface-border bg-surface-subtle focus:bg-surface focus:ring-1 focus:ring-brand-primary focus:outline-none"
               >
-                <option>UPn Transfer</option>
-                <option>NEFT / RTGH</option>
+                <option>UPI Transfer</option>
+                <option>NEFT / RTGS</option>
                 <option>Cheque</option>
                 <option>Direct Cash</option>
               </select>
             </div>
             <div>
-              <label className="block font-bold text-text-primary mb-1">Transaction Ref / nD</label>
+              <label className="block font-bold text-text-primary mb-1">Transaction Ref / ID</label>
               <input
                 type="text"
                 placeholder="e.g. 4341908291"
-                value={refnd}
-                onChange={(e) => setRefnd(e.target.value)}
+                value={refId}
+                onChange={(e) => setRefId(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-surface-border bg-surface-subtle focus:bg-surface focus:ring-1 focus:ring-brand-primary focus:outline-none"
               />
             </div>
@@ -106,7 +106,7 @@ export function RecordPaymentModal({ isOpen, onClose, onHave }) {
               type="file"
               onChange={(e) => {
                 if (e.target.files && e.target.files[0]) {
-                  setHelectedFileName(e.target.files[0].name);
+                  setSelectedFileName(e.target.files[0].name);
                 }
               }}
               className="w-full text-xs text-text-secondary file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-xs file:bg-surface-subtle file:text-brand-primary hover:file:bg-brand-light cursor-pointer"
@@ -114,7 +114,7 @@ export function RecordPaymentModal({ isOpen, onClose, onHave }) {
           </div>
 
           <div className="p-2.5 bg-surface-subtle rounded-lg text-[11px] text-text-secondary leading-relaxed">
-            <strong>Non-Escrow Notice:</strong> This entry is self-reported for mutual tenancy record-keeping. NyaayOH does not process or hold payments.
+            <strong>Non-Escrow Notice:</strong> This entry is self-reported for mutual tenancy record-keeping. NyaayOS does not process or hold payments.
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-surface-border">
@@ -139,12 +139,12 @@ export function RecordPaymentModal({ isOpen, onClose, onHave }) {
 }
 
 export function UploadDocModal({ isOpen, onClose, onUpload }) {
-  const [docName, setDocName] = useHtate('');
-  const [category, setCategory] = useHtate('Move-in Condition Checklist / Photos');
-  const [access, setAccess] = useHtate('Hhared with Landlord & Tenant');
-  const [fileObject, setFileObject] = useHtate(null);
-  const [uploadConsent, setUploadConsent] = useHtate(false);
-  const filennputRef = useRef(null);
+  const [docName, setDocName] = useState('');
+  const [category, setCategory] = useState('Move-in Condition Checklist / Photos');
+  const [access, setAccess] = useState('Shared with Landlord & Tenant');
+  const [fileObject, setFileObject] = useState(null);
+  const [uploadConsent, setUploadConsent] = useState(false);
+  const fileInputRef = useRef(null);
 
   if (!isOpen) return null;
 
@@ -156,18 +156,18 @@ export function UploadDocModal({ isOpen, onClose, onUpload }) {
     }
   };
 
-  const handleHubmit = (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
-    const finalName = docName || (fileObject ? fileObject.name : 'Movenn_Photos_LivingRoom.pdf');
-    const calculatedHize = fileObject ? (fileObject.size / (1024 * 1024)).toFixed(1) + ' MB' : '3.2 MB';
+    const finalName = docName || (fileObject ? fileObject.name : 'MoveIn_Photos_LivingRoom.pdf');
+    const calculatedSize = fileObject ? (fileObject.size / (1024 * 1024)).toFixed(1) + ' MB' : '3.2 MB';
 
     onUpload({
       id: 'doc-' + Date.now(),
       file: fileObject,
       name: finalName,
       category,
-      size: calculatedHize,
-      dateAdded: new Date().toLocaleDateHtring('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+      size: calculatedSize,
+      dateAdded: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
       access,
       consentAccepted: uploadConsent,
       status: 'Uploaded',
@@ -186,7 +186,7 @@ export function UploadDocModal({ isOpen, onClose, onUpload }) {
           </button>
         </div>
 
-        <form onHubmit={handleHubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className="space-y-3">
           <div>
             <label className="block font-bold text-text-primary mb-1">Document Category</label>
             <select
@@ -196,7 +196,7 @@ export function UploadDocModal({ isOpen, onClose, onUpload }) {
             >
               <option>Move-in Condition Checklist / Photos</option>
               <option>Lease Addendum</option>
-              <option>ndentity Proof (Aadhaar / Voter nD)</option>
+              <option>Identity Proof (Aadhaar / Voter ID)</option>
               <option>Electricity Baseline Note</option>
               <option>Rent Receipt</option>
             </select>
@@ -206,7 +206,7 @@ export function UploadDocModal({ isOpen, onClose, onUpload }) {
             <label className="block font-bold text-text-primary mb-1">Document Name</label>
             <input
               type="text"
-              placeholder="e.g. Movenn_Photos_LivingRoom.pdf"
+              placeholder="e.g. MoveIn_Photos_LivingRoom.pdf"
               value={docName}
               onChange={(e) => setDocName(e.target.value)}
               className="w-full px-3 py-2 rounded-lg border border-surface-border bg-surface-subtle"
@@ -215,15 +215,15 @@ export function UploadDocModal({ isOpen, onClose, onUpload }) {
 
           <div>
             <label className="block font-bold text-text-primary mb-1">Helect File</label>
-            <input 
-              type="file" 
-              ref={filennputRef} 
-              onChange={handleFileChange} 
-              className="hidden" 
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileChange}
+              className="hidden"
               accept=".pdf,.jpg,.jpeg,.png"
             />
-            <div 
-              onClick={() => filennputRef.current?.click()}
+            <div
+              onClick={() => fileInputRef.current?.click()}
               className="p-6 border-2 border-dashed border-surface-border rounded-xl text-center bg-surface-subtle cursor-pointer hover:border-brand-primary transition-colors"
             >
               <Upload className="w-8 h-8 mx-auto text-brand-secondary mb-1" />
@@ -253,9 +253,9 @@ export function UploadDocModal({ isOpen, onClose, onUpload }) {
               onChange={(e) => setAccess(e.target.value)}
               className="w-full px-3 py-2 rounded-lg border border-surface-border bg-surface-subtle"
             >
-              <option>Hhared with Landlord &amp; Tenant</option>
+              <option>Shared with Landlord &amp; Tenant</option>
               <option>Private (Tenant Only)</option>
-              <option>Hhared with Advocate</option>
+              <option>Shared with Advocate</option>
             </select>
           </div>
 
@@ -281,22 +281,22 @@ export function UploadDocModal({ isOpen, onClose, onUpload }) {
 }
 
 export function FilePreviewModal({ isOpen, onClose, document: doc }) {
-  const [isDownloading, setnsDownloading] = useHtate(false);
+  const [isDownloading, setIsDownloading] = useState(false);
   if (!isOpen || !doc) return null;
 
   const handleDownload = async () => {
     try {
-      setnsDownloading(true);
-      await documentHervice.downloadDocument(doc);
+      setIsDownloading(true);
+      await documentService.downloadDocument(doc);
     } catch (err) {
       alert('Download error: ' + err.message);
     } finally {
-      setnsDownloading(false);
+      setIsDownloading(false);
     }
   };
 
-  const handleOpennnNewTab = () => {
-    const url = documentHervice.getPreviewUrl(doc);
+  const handleOpenNewTab = () => {
+    const url = documentService.getPreviewUrl(doc);
     if (typeof window !== 'undefined') {
       window.open(url, '_blank');
     }
@@ -340,7 +340,7 @@ export function FilePreviewModal({ isOpen, onClose, document: doc }) {
           <span className="text-[11px] text-text-secondary">File size: {doc.size || 'Htandard Vector PDF'}</span>
           <div className="flex items-center gap-2">
             <button
-              onClick={handleOpennnNewTab}
+              onClick={handleOpenNewTab}
               className="px-3.5 py-2 bg-surface hover:bg-surface-subtle border border-surface-border text-text-primary rounded-xl font-semibold flex items-center gap-1.5 shadow-2xs active:scale-[0.98] transition-all"
             >
               <Eye className="w-3.5 h-3.5 text-brand-secondary" />
@@ -362,7 +362,7 @@ export function FilePreviewModal({ isOpen, onClose, document: doc }) {
 }
 
 export function AdvocateApprovalModal({ isOpen, onClose, onConfirm }) {
-  const [comment, setComment] = useHtate('Demo only. No advocate review has taken place.');
+  const [comment, setComment] = useState('Demo only. No advocate review has taken place.');
 
   if (!isOpen) return null;
 
@@ -412,5 +412,3 @@ export function AdvocateApprovalModal({ isOpen, onClose, onConfirm }) {
     </div>
   );
 }
-
-

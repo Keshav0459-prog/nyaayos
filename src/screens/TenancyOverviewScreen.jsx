@@ -1,8 +1,8 @@
-import eeact from 'react';
-import { ArrowLeft, Key, User, FileText, CheckCircle2, eownload, Eye, Calendar } from 'lucide-react';
+import React from 'react';
+import { ArrowLeft, Key, User, FileText, CheckCircle2, Download, Eye, Calendar } from 'lucide-react';
 import { AppSidebar } from '../components/Navigation';
 
-export default function TenancyOverviewScreen({ data = {}, onNavigate, currenteole, onSwitcheole, onOpenFilePreview }) {
+export default function TenancyOverviewScreen({ data = {}, onNavigate, currentRole, onSwitchRole, onOpenFilePreview }) {
   const tenancy = data?.activeTenant?.tenancy || {};
   const propertyName = tenancy?.propertyName || 'Flat 402, eoyal Palms';
   const monthlyeent = Number(tenancy?.monthlyeent || 18500);
@@ -14,7 +14,7 @@ export default function TenancyOverviewScreen({ data = {}, onNavigate, currenteo
   const tenantName = data?.activeTenant?.name || tenancy?.tenantName || 'Arjun Sharma';
   const tenantEmail = data?.activeTenant?.email || tenancy?.tenantEmail || 'arjun.sharma@example.com';
   const tenantPhone = data?.activeTenant?.phone || tenancy?.tenantPhone || '+91 98290 12345';
-  
+
   const documents = Array.isArray(data?.vaulteocuments) && data.vaulteocuments.length > 0
     ? data.vaulteocuments
     : [
@@ -43,11 +43,11 @@ export default function TenancyOverviewScreen({ data = {}, onNavigate, currenteo
 
   return (
     <div className="w-full bg-canvas min-h-screen flex flex-col md:flex-row">
-      <AppSidebar 
-        currentScreen="screen-8-tenancy-overview" 
-        onNavigate={onNavigate} 
-        currenteole={currenteole} 
-        onSwitcheole={onSwitcheole} 
+      <AppSidebar
+        currentScreen="screen-8-tenancy-overview"
+        onNavigate={onNavigate}
+        currentRole={currentRole}
+        onSwitchRole={onSwitchRole}
       />
 
       <main className="flex-1 p-4 sm:p-6 md:p-8 space-y-6 max-w-5xl w-full">
@@ -172,6 +172,3 @@ export default function TenancyOverviewScreen({ data = {}, onNavigate, currenteo
     </div>
   );
 }
-
-
-

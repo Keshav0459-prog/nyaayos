@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
+const fs = require('node:fs');
 const path = require('node:path');
 const dataDir = process.env.NYAAYOS_TEST_DATA_DIR;
 if (!dataDir) throw new Error('Test data directory is required.');
@@ -63,6 +64,10 @@ function request(body = {}, user = null) {
   const wrongUserResponse = response();
   route('/api/rentRecords', 'post')(request({ tenancyId: 'tenancy-demo-402', amount: 18500 }, { uid: registerResponse.body.profile.uid, role: 'tenant' }), wrongUserResponse);
   assert.equal(wrongUserResponse.statusCode, 403);
+  const validRentResponse = response();
+  route('/api/rentRecords', 'post')(request({ tenancyId: 'tenancy-demo-402', amountPaid: 18500, month: 'January 2025', paymentDate: '2025-01-01', paymentMethod: 'UPI' }, { uid: 'demo-tenant-arjun', role: 'tenant' }), validRentResponse);
+  assert.equal(validRentResponse.statusCode, 200);
+  assert.equal(validRentResponse.body.record.amount, 18500);
 
   const listResponse = response();
   route('/api/tenancies', 'get')(request({}, { uid: registerResponse.body.profile.uid, role: 'tenant' }), listResponse);
@@ -91,9 +96,17 @@ function request(body = {}, user = null) {
   assert.equal(validUploadResponse.statusCode, 200);
   assert.match(validUploadResponse.body.document.sha256Hash, /^[a-f0-9]{64}$/);
   assert.equal(validUploadResponse.body.document.binaryVerified, 1);
+  const jpegWithExif = Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0x00, 0x06, 0x47, 0x50, 0x53, 0x21, 0xff, 0xda, 0x00, 0x02, 0xff, 0xd9]);
+  const jpegResponse = response();
+  upload(request({ ...uploadBody, name: 'JPEG evidence', mimeType: 'image/jpeg', fileBase64: jpegWithExif.toString('base64') }, { uid: 'demo-tenant-arjun', role: 'tenant' }), jpegResponse);
+  assert.equal(jpegResponse.statusCode, 200);
+  const storedJpeg = fs.readFileSync(path.join(dataDir, 'storage', jpegResponse.body.document.storagePath));
+  assert.deepEqual(storedJpeg.subarray(0, 2), Buffer.from([0xff, 0xd8]));
+  assert.equal(storedJpeg.includes(Buffer.from('GPS!')), false);
 
   const reportResponse = response();
   route('/api/condition-reports', 'post')(request({ tenancyId: 'tenancy-demo-402', reportType: 'move_in' }, { uid: 'demo-tenant-arjun', role: 'tenant' }), reportResponse);
+  if (reportResponse.statusCode !== 201) process.stderr.write(String(reportResponse.body?.error || 'report rejected'));
   assert.equal(reportResponse.statusCode, 201);
   const reportId = reportResponse.body.report.id;
   const itemRequest = request({ room: 'Kitchen', notes: 'Demo condition', meterReadings: { water: '10' }, inventory: ['One fan'] }, { uid: 'demo-tenant-arjun', role: 'tenant' });
@@ -138,7 +151,7 @@ function request(body = {}, user = null) {
   route('/api/deposit-clock/:clockId/deductions/:deductionId/respond', 'post')(deductionRespondRequest, deductionRespondResponse);
   assert.equal(deductionRespondResponse.body.deduction.status, 'disputed');
 
-const originMiddleware = app.locals.verifyRequestOrigin;
+const originMiddleware = app.verifyRequestOrigin;
 const foreignRequest = request();
 foreignRequest.method = 'POST';
 foreignRequest.protocol = 'https';

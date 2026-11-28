@@ -7,7 +7,7 @@
 - Sessions: database token version invalidates all sessions on logout and role update. Role changes use an offline CLI. Role grants have an audit event.
 - Audit chain: new SQLite and JSON audit events carry previous-entry and SHA-256 hashes. Existing SQLite audit rows without hashes form a legacy boundary; the verifier reports this rather than claiming full integrity.
 - Backups/deployment: encrypted SQLite snapshot and restore scripts, systemd service/timer, and TLS Nginx template were added. HSTS remains commented pending TLS confirmation. These templates are not installed or exercised on a live server.
-- Sensitive artifact inventory is filenames only; secret/archive contents and old PDFs were not opened. Git was initialized but no file is staged or committed.
+- Sensitive artifact inventory is filenames only; `.env`, `oracle_key.pem`, `.secrets`, and old PDFs were not opened. Two local commits were created; no remote is configured. Current repair changes remain unstaged and uncommitted.
 - Authenticated PDF/JPEG/PNG upload, condition-report API, demo deposit-clock API, consent ledger/API, account export/delete API, and bilingual legal drafts are implemented in part. Condition/deposit UI, production OTP delivery, retention, advocate submission portal, full app-wide Hindi localization, complete authorization matrix, and browser E2E remain incomplete. Payments and provider integrations remain demo.
 
 Assessment date: 2026-11-28. Scope is the current React/Vite + Express/SQLite checkout under `C:\nyaayos`. This application is not currently a Firebase application. Findings below reflect source/configuration review and the checks listed at the end; they are not a production penetration test.
@@ -47,15 +47,26 @@ Assessment date: 2026-11-28. Scope is the current React/Vite + Express/SQLite ch
 | High | Bilingual legal notices are draft-only; consent/export/delete APIs do not replace a complete user-facing retention, withdrawal, and shared-record review. | Obtain counsel review, provide a real grievance contact, finish retention/withdrawal UI, and approve account-data retention before collecting real data. |
 | High | Existing sample PDFs under `server/storage` and repository archives may contain fabricated or sensitive material; they were not inspected or modified. | Review and remove/replace old samples and inspect deployment archives using a redacted secret scan before push. |
 | Medium | Nginx template has not been checked with `nginx -t` on a target server; no live route test was possible. | Validate Nginx config and confirm `.env`, `.git`, backup, key, zip, node_modules, and directory listing are inaccessible from the public host. |
-| Medium | ESLint passes, but non-quiet output still includes existing unused-variable and effect-dependency warnings. This JavaScript project has no static typecheck. | Triage remaining warnings and add a typecheck only if the project adopts TypeScript or another checked schema. |
+| Medium | ESLint has unused-variable and hook-dependency warnings. JavaScript has no full frontend typecheck. | Server-side JavaScript property checks now run with TypeScript; the frontend remains JavaScript and is checked through ESLint/build/tests. |
 | Medium | GitHub Actions preview deployment and end-to-end browser tests are not configured. The API tests call route handlers directly; local loopback HTTP was blocked by the environment sandbox. | Add preview deployment credentials/provider and browser E2E once the hosting target/domain is selected. |
 | Low | Accessibility/Lighthouse audit, image optimization, and browser CSP violation review have not been run. | Perform those checks against the real HTTPS domain and refine CSP from observed violations. |
 
 ## Verification performed
 
-- `npm run lint -- --quiet`: passed. (Non-quiet ESLint output has warnings.)
-- `npm test`: passed, 27 tests, including production seed gating, CSRF rejection, session revocation, upload type/size/path/tenancy checks, two-party condition confirmation, paise deposit deduction responses, consent/export/delete behavior, bilingual legal-content parity, and existing auth/service tests.
+- `node --check` on all four `server/*.js` files: passed.
+- `npm run typecheck`: passed using TypeScript 5.8.3, `@types/express` 4.x and `@types/node`.
+- ESLint with `no-undef`, `no-unused-vars`, and `import/no-unresolved`: 0 errors, 126 warnings. The exit code is 0; lint is not warning-free.
+- `npm test`: passed, 27 tests, including production seed gating, CSRF rejection, session revocation, upload type/size/path/tenancy checks, JPEG EXIF removal, rent API writes, two-party condition confirmation, consent/export/delete behavior, bilingual legal-content parity, and auth/service tests.
 - `npm run build`: passed; production source maps are disabled.
-- A previous `npm audit --audit-level=high` assessment passed with 0 vulnerabilities; the current refresh could not reach `registry.npmjs.org` because DNS/network access is unavailable.
-- Gitleaks CLI is not installed locally. CI contains a Gitleaks action, but no local scan of the working tree or archives was performed.
-- No browser test, live host check, Nginx config test, secret scan of excluded files/archives, Git-history scan, Firebase emulator test, or penetration test was performed.
+- `npm audit --audit-level=high`: `found 0 vulnerabilities`.
+- `npm run audit:identifiers`: scanned 51 source files; reported 163 singleton identifiers and 32 near-common candidates. The hits were reviewed; malformed names and method references were corrected.
+- Gitleaks 8.30.1 scanned 57 staged baseline files and 86 staged snapshot-diff files before the two local commits. Both scans returned no findings and printed no paths. Current repair changes have not been staged or scanned by Gitleaks.
+- Clean source archive check: `node --test tests/*.test.js` passed 21/21. It is the pre-hardening baseline; the 22- and 25-test Changelog entries are later checkpoints, while the current checkout has 27 tests.
+- No browser test, live host check, Nginx config test, scan of excluded secret/archive contents, Firebase emulator test, or penetration test was performed.
+
+## Security review notes requiring owner decision
+
+- `server/db.js` advocate listing includes unassigned tenancies for every advocate. The list response contains tenant/landlord contact and tenancy details; detail routes apply stricter party checks. Confirm whether all verified advocates may list unassigned records.
+- `/api/getSecureDocumentDownloadUrl` returns a direct session-authorized URL and an `expiresAt` timestamp, but does not sign the URL or enforce that timestamp. The stream route still requires a session and tenancy-party authorization; the five-minute field is informational only.
+- Account deletion removes files and document rows uploaded by the user even when their scope is shared, while its response says condition-report evidence is retained for record integrity. This can leave evidence references without their document/file.
+- The test harness contains demo password literals in `tests/api-harness.cjs`, `tests/security-and-workflows.test.js`, and `tests/services.test.js`; they are fixtures, not live credentials. Remove/replace them before any public push.

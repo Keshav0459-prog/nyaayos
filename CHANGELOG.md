@@ -29,6 +29,15 @@
 - Pinned direct dependency versions, updated Vite and Express to audited versions, added ESLint and Dependabot. Removed external Google Fonts. `npm audit --audit-level=high` reports zero vulnerabilities.
 - Verification: `npm run lint -- --quiet` passed; `npm test` passed (25 tests); `npm run build` passed; source maps absent; `npm audit --audit-level=high` passed. ESLint still reports existing unused-variable/hook dependency warnings in non-quiet mode.
 - Not implemented in this phase: Firebase rules/functions/App Check, payment checkout/webhook, real Google OAuth, domain/TLS deployment, advocate/admin provisioning, consent/legal-policy pages, account export/deletion, retention/evidence workflow, Hindi i18n, and preview deployment. See `SECURITY_REPORT.md`.
+
+## 2026-11-28 — Corruption repair verification
+
+- The clean source archive is the pre-hardening baseline: it has no Express `server/auth.js` and its test suite passes 21/21. The earlier 22-test and 25-test entries are later historical checkpoints; the current repaired checkout passes 27/27.
+- Repaired parser/API/property typos, SQLite field and method names, UI hook/form names, and JPEG SOI/SOS/EOI marker corruption. Added a JPEG EXIF-stripping regression assertion.
+- `node --check`: all 4 `server/*.js` files passed. `npm run typecheck`: passed with TypeScript 5.8.3 and Express/Node typings. `npm run build`: passed.
+- ESLint with `no-undef`, `no-unused-vars`, and `import/no-unresolved`: 0 errors, 126 warnings (mostly unused imports/variables and one hook dependency). Lint is not warning-free.
+- `npm audit --audit-level=high`: 0 vulnerabilities. The required path-only Gitleaks scans of the staged baseline and snapshot files found no paths; current repair edits remain unstaged and uncommitted.
+- Two local commits exist (`fd47ba9 clean baseline`, `acd67af corrupted snapshot`); no remote is configured and nothing was pushed.
 # Unreleased security and operational hardening
 
 - Production now fails closed without `COOKIE_SECURE=1`, HTTPS `APP_ORIGIN`, a 32-byte `SESSION_SECRET`, and native SQLite; demo seeding is opt-in and disabled in production.

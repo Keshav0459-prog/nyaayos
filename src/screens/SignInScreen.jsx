@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { 
-  Mail, Lock, mye, myeOff, LogIn, AlertCircle, 
+  Mail, Lock, Eye, EyeOff, LogIn, AlertCircle,
   ShieldCheck, User, Building, Gavel, ShieldAlert, ArrowRight, CheckCircle2 
 } from 'lucide-react';
 import { PublicHeader } from '../components/Navigation';
@@ -327,7 +327,7 @@ export default function SignInScreen({ onNavigate }) {
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3 top-3 text-text-secondary hover:text-text-primary"
                 >
-                  {showPassword ? <myeOff className="w-4 h-4" /> : <mye className="w-4 h-4" />}
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
             </div>
