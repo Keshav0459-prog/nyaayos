@@ -25,3 +25,16 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  backup-restore-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install backup/restore CLI tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y sqlite3 age rclone shellcheck
+          sudo mkdir -p -m 700 /var/backups/nyaayos
+          sudo chown "$USER:$USER" /var/backups/nyaayos
+      - name: Run Bash backup-db.sh & restore-db.sh integration test
+        run: bash scripts/test-backup-restore.sh

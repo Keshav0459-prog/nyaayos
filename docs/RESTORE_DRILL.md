@@ -1,8 +1,11 @@
 # Backup restore drill record
 
-Status: **NOT RUN — BLOCKED-ON-OWNER**. A real drill needs the selected production-like host, encrypted off-host backup target, and an operator with access. Do not copy a live database or storage directory into the repository.
+Status: **OFF-HOST PRODUCTION DRILL NOT RUN — BLOCKED-ON-OWNER**.
+- **Node helper tests (`[Node helper]` in `tests/backup-restore.test.js`)**: Exercise `scripts/backup-bundle.cjs` locally on Windows; these verify helper logic only and **do not** verify the Linux Bash production scripts.
+- **Linux Bash script integration test (`scripts/test-backup-restore.sh` via `.github/workflows/ci.yml` `backup-restore-linux` job)**: Configured to test the actual `scripts/backup-db.sh` and `scripts/restore-db.sh` with `sqlite3`, `age`, `shellcheck`, and a local `rclone` remote on `ubuntu-latest` (not yet executed on this Windows host).
+- **Owner-run off-host drill (NOT RUN)**: A real drill is still required on the selected production-like host using `scripts/backup-db.sh` and `scripts/restore-db.sh`, encrypted off-host backup storage (`age` + `rclone`), and an operator with host access. Never copy a live database or storage directory into the repository.
 
-## Required record
+## Required off-host drill record
 
 | Field | Value |
 |---|---|
@@ -20,9 +23,9 @@ Status: **NOT RUN — BLOCKED-ON-OWNER**. A real drill needs the selected produc
 
 ## Procedure to execute on the approved host
 
-1. Create a new isolated restore directory with production-equivalent filesystem permissions. Never restore over the active data directory.
-2. Select an encrypted backup from the off-host target and verify its authenticated checksum before decryption.
-3. Restore database and evidence files. Keep keys outside the application bundle and repository.
-4. Run SQLite `PRAGMA integrity_check`, `scripts/verify-audit-chain.cjs`, and compare recorded evidence hashes.
-5. Start the app with outbound access disabled and a non-public origin; verify health and a test account login without sending email/SMS or moving money.
+1. Create new isolated restore directories (`RESTORE_DATA_DIR` and `RESTORE_STORAGE_DIR`) with `0700` permissions. Never restore over active live directories.
+2. Fetch the encrypted `.tar.gz.age` bundle and `.sha256` sidecar from the off-host target and verify checksums before decryption.
+3. Run `BACKUP_IDENTITY=/secure/key RESTORE_DATA_DIR=... RESTORE_STORAGE_DIR=... scripts/restore-db.sh <backup.tar.gz.age>` (verifies `manifest.sha256` for SQLite + all `STORAGE_DIR` evidence files and `PRAGMA integrity_check`).
+4. Run `scripts/verify-audit-chain.cjs` against the restored database and spot-check evidence hashes.
+5. Start the app with outbound access disabled and a non-public origin; verify `/api/health` and a test account login without sending email/SMS or moving money.
 6. Record measured recovery time, data loss window, discrepancies, and operator sign-off above. Repeat after major schema or backup changes.

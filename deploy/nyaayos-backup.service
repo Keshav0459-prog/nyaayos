@@ -1,5 +1,5 @@
 [Unit]
-Description=Encrypted NyaayOS SQLite backup
+Description=Encrypted NyaayOS SQLite and evidence backup
 After=network-online.target
 
 [Service]
@@ -13,4 +13,5 @@ PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
 ReadWritePaths=/var/lib/nyaayos/data /var/backups/nyaayos
+ReadOnlyPaths=/var/lib/nyaayos/storage
 UMask=0077

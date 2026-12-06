@@ -2,13 +2,42 @@
 set -euo pipefail
 umask 077
 : "${BACKUP_IDENTITY:?Set BACKUP_IDENTITY to a private age identity file}"
-: "${DATA_DIR:?Set DATA_DIR to the private SQLite data directory}"
-archive="${1:?Usage: BACKUP_IDENTITY=/secure/key DATA_DIR=/var/lib/nyaayos/data restore-db.sh <backup.sqlite3.gz.age>}"
+: "${RESTORE_DATA_DIR:?Set RESTORE_DATA_DIR to a new isolated data directory}"
+: "${RESTORE_STORAGE_DIR:?Set RESTORE_STORAGE_DIR to a new isolated storage directory}"
+archive="${1:?Usage: BACKUP_IDENTITY=/secure/key RESTORE_DATA_DIR=/tmp/restore-data RESTORE_STORAGE_DIR=/tmp/restore-storage restore-db.sh <backup.tar.gz.age>}"
+
 command -v age >/dev/null
+command -v tar >/dev/null
+command -v sha256sum >/dev/null
+command -v sqlite3 >/dev/null
+
+if [[ -e "$RESTORE_DATA_DIR/nyaayos.sqlite3" || -e "$RESTORE_DATA_DIR/nyaayos.sqlite3.restore" ]]; then
+  echo 'Refusing to overwrite an existing database in RESTORE_DATA_DIR.' >&2
+  exit 2
+fi
+if [[ -d "$RESTORE_STORAGE_DIR" && -n "$(ls -A "$RESTORE_STORAGE_DIR" 2>/dev/null || true)" ]]; then
+  echo 'Refusing to overwrite non-empty RESTORE_STORAGE_DIR.' >&2
+  exit 2
+fi
+
+if [[ -f "$archive.sha256" ]]; then
+  sha256sum -c "$archive.sha256"
+fi
+
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
-age -d -i "$BACKUP_IDENTITY" "$archive" | gzip -dc > "$tmp_dir/restore.sqlite3"
-sqlite3 "$tmp_dir/restore.sqlite3" 'PRAGMA integrity_check;' | grep -qx 'ok'
-mkdir -p -m 700 "$DATA_DIR"
-install -m 600 "$tmp_dir/restore.sqlite3" "$DATA_DIR/nyaayos.sqlite3.restore"
-echo 'Verified restore snapshot created. Stop the API and review before replacing the active database.'
+
+extract_dir="$tmp_dir/extracted"
+mkdir -p -m 700 "$extract_dir"
+age -d -i "$BACKUP_IDENTITY" "$archive" | tar -C "$extract_dir" -xzf -
+
+(cd "$extract_dir" && sha256sum -c manifest.sha256)
+sqlite3 "$extract_dir/nyaayos.sqlite3" 'PRAGMA integrity_check;' | grep -qx 'ok'
+
+mkdir -p -m 700 "$RESTORE_DATA_DIR" "$RESTORE_STORAGE_DIR"
+install -m 600 "$extract_dir/nyaayos.sqlite3" "$RESTORE_DATA_DIR/nyaayos.sqlite3.restore"
+if [ -n "$(ls -A "$extract_dir/storage" 2>/dev/null || true)" ]; then
+  cp -a "$extract_dir/storage/." "$RESTORE_STORAGE_DIR/"
+fi
+chmod -R u=rwX,go= "$RESTORE_STORAGE_DIR"
+echo 'Verified SQLite and evidence restore created in isolated directories. Review integrity before switching live paths.'
