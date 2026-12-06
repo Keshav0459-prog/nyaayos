@@ -23,13 +23,13 @@ const ROLE_OPTIONS = [
   {
     id: 'advocate',
     label: 'Advocate / Mediator',
-    subtitle: 'Review AI-drafted notices & mediate deposit disputes (48h)',
+    subtitle: 'Review drafted notices & mediate deposit disputes (preview)',
     icon: Gavel
   },
   {
     id: 'dispute_victim',
     label: 'Fraud / Deposit Victim',
-    subtitle: 'Deposit withheld or fraud? Start 30-day clock & ₹299 notice',
+    subtitle: 'Deposit withheld or fraud? Open one-month reminder & notice drafts',
     icon: ShieldAlert
   }
 ];

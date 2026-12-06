@@ -27,19 +27,29 @@ export default function AgreementWorkspaceScreen({ onNavigate, currentRole, onSw
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <button
-                onClick={() => alert('Downloading standard draft PDF...')}
-                className="px-3.5 py-2 border border-surface-border rounded-lg text-xs font-semibold text-text-primary hover:bg-surface-subtle flex items-center gap-1.5"
+                type="button"
+                disabled
+                title="PDF export is unavailable in preview"
+                className="px-3.5 py-2 border border-surface-border rounded-lg text-xs font-semibold text-text-secondary bg-surface-subtle cursor-not-allowed opacity-70 flex items-center gap-1.5"
               >
-                <Download className="w-3.5 h-3.5" />
-                <span>Download Draft (PDF)</span>
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Draft PDF (Unavailable in Preview)</span>
               </button>
-              <button
-                onClick={() => { onSwitchRole('advocate'); onNavigate('screen-11-advocate-workspace'); }}
-                className="px-4 py-2 bg-brand-primary hover:bg-brand-dark text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-colors"
-              >
-                <Gavel className="w-3.5 h-3.5" />
-                <span>Advocate Review Workspace</span>
-              </button>
+              {(currentRole === 'advocate' || onSwitchRole) ? (
+                <button
+                  type="button"
+                  onClick={() => { if (onSwitchRole) onSwitchRole('advocate'); onNavigate('screen-11-advocate-workspace'); }}
+                  className="px-4 py-2 bg-brand-primary hover:bg-brand-dark text-white rounded-lg text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-colors"
+                >
+                  <Gavel className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Advocate Review Workspace</span>
+                </button>
+              ) : (
+                <span className="px-3.5 py-2 rounded-lg bg-surface-subtle border border-surface-border text-xs font-semibold text-text-secondary inline-flex items-center gap-1.5">
+                  <Gavel className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Advocate Review: Pending Assignment</span>
+                </span>
+              )}
             </div>
           </div>
 

@@ -87,10 +87,10 @@ export default function DepositClockScreen({ onNavigate, currentRole, onSwitchRo
       <section className="rounded-[20px] border border-amber-200 bg-amber-50/90 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-card-modern">
         <div className="space-y-0.5">
           <span className="text-[10px] font-bold uppercase tracking-wider text-amber-900">Dispute &amp; Fraud Relief Route (Rent Shield)</span>
-          <p className="text-xs text-amber-950">Deposit withheld past 30 days or unfair deductions claimed? Escalate to an advocate-reviewed ₹299 notice or 48h mediation.</p>
+          <p className="text-xs text-amber-950">Deposit withheld past the one-month window or unfair deductions claimed? Prepare a notice draft or open the mediation log (preview only).</p>
         </div>
         <div className="flex flex-wrap gap-2 shrink-0">
-          <button onClick={() => onNavigate('screen-20-legal-mediation')} className="btn-tactile px-3.5 py-2 rounded-xl bg-brand-primary hover:bg-brand-dark text-white text-xs font-bold">Draft ₹299 Notice &amp; Mediate</button>
+          <button onClick={() => onNavigate('screen-20-legal-mediation')} className="btn-tactile px-3.5 py-2 rounded-xl bg-brand-primary hover:bg-brand-dark text-white text-xs font-bold">Draft Notice &amp; Mediate</button>
           <button onClick={() => onNavigate('screen-17-condition-report')} className="btn-tactile px-3.5 py-2 rounded-xl bg-white hover:bg-surface-subtle border border-amber-300 text-amber-950 text-xs font-bold">Compare Move-In Photos</button>
         </div>
       </section>
@@ -99,7 +99,7 @@ export default function DepositClockScreen({ onNavigate, currentRole, onSwitchRo
       {loading ? <p role="status">Loading tenancy records…</p> : tenancies.length === 0 ? (
         <section className="rounded-[22px] border border-surface-border bg-white p-6 shadow-card-modern space-y-3">
           <h2 className="font-serif text-lg font-semibold">No active tenancy linked yet</h2>
-          <p className="text-sm text-text-secondary">If your landlord withheld your deposit without a digital tenancy record, you can still draft a <strong>₹299 Legal Notice</strong> or start <strong>48-Hour Advocate Mediation</strong> right away, or browse available properties.</p>
+          <p className="text-sm text-text-secondary">If your landlord withheld your deposit without a digital tenancy record, you can still prepare a <strong>Notice Draft</strong> or open the <strong>Mediation Room Preview</strong>, or browse available properties.</p>
           <div className="flex flex-wrap gap-2 pt-1">
             <button onClick={() => onNavigate('screen-20-legal-mediation')} className="btn-tactile rounded-xl bg-brand-primary px-4 py-2 text-xs font-bold text-white">Open Legal Notice &amp; Mediation</button>
             <button onClick={() => onNavigate('screen-4-tenant-dashboard')} className="btn-tactile rounded-xl border border-surface-border px-4 py-2 text-xs font-bold text-text-primary">Browse Available Properties</button>

@@ -150,8 +150,8 @@ export default function HomeScreen({ onNavigate }) {
 
             <p className="text-sm sm:text-base md:text-lg text-text-secondary max-w-2xl leading-relaxed">
               {lang === 'hi'
-                ? 'रेंट शील्ड राजस्थान प्रारूप अनुबंध (धारा 22B व अनुसूची-D), कमरे-वार स्थिति रिपोर्ट, एक-माह जमा घड़ी (धारा 22F) और हिंदी-अंग्रेजी मध्यस्थता को एक साथ लाता है।'
-                : 'Rent Shield combines a Rajasthan-format agreement (Sec 22B & Schedule-D), a timestamped room-by-room condition report, a one-month deposit clock (Sec 22F), and 48-hour advocate mediation in Hindi & English.'}
+                ? 'रेंट शील्ड राजस्थान प्रारूप अनुबंध (धारा 22B व अनुसूची-D), कमरे-वार स्थिति रिपोर्ट, एक-माह जमा घड़ी (धारा 22F) और हिंदी-अंग्रेजी मध्यस्थता प्रीव्यू को एक साथ लाता है।'
+                : 'Rent Shield combines a Rajasthan-format agreement draft (Sec 22B & Schedule-D), a condition report log, a one-month deposit reminder (Sec 22F), and a Hindi & English mediation workflow preview.'}
             </p>
 
             {/* CTAs */}
@@ -183,11 +183,11 @@ export default function HomeScreen({ onNavigate }) {
               </div>
               <div>
                 <span className="text-[10px] sm:text-xs uppercase font-bold text-brand-secondary block tracking-wider">Legal Notice</span>
-                <span className="text-xs text-text-secondary numeral-tabular">₹299 Advocate-Reviewed</span>
+                <span className="text-xs text-text-secondary">Drafting Preview</span>
               </div>
               <div>
                 <span className="text-[10px] sm:text-xs uppercase font-bold text-brand-secondary block tracking-wider">Mediation</span>
-                <span className="text-xs text-text-secondary numeral-tabular">48h Hindi &amp; English</span>
+                <span className="text-xs text-text-secondary">Hindi &amp; English (Preview)</span>
               </div>
             </div>
           </div>
@@ -390,14 +390,14 @@ export default function HomeScreen({ onNavigate }) {
                 <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 flex items-center justify-center">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
-                <span className="text-[10px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-800 px-2.5 py-1 rounded-full numeral-tabular">
-                  ₹299 NOTICE &bull; 48H
+                <span className="text-[10px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-800 px-2.5 py-1 rounded-full">
+                  NOTICE &amp; MEDIATION
                 </span>
               </div>
               <div>
                 <h3 className="font-serif text-xl font-semibold text-text-primary">Mediation &amp; Notice</h3>
                 <p className="text-xs text-text-secondary mt-1.5 leading-relaxed">
-                  48-hour advocate mediation in Hindi/English, ₹299 legal notice, Sec 22F(3) draft, and Verified Rental History.
+                  Notice drafting preview in Hindi/English, mediation room log, Sec 22F(3) draft, and rental history preview.
                 </p>
               </div>
               <ul className="text-xs space-y-1.5 text-text-primary pt-2 border-t border-surface-border">

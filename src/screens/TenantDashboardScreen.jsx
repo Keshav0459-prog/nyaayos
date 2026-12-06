@@ -432,11 +432,11 @@ export default function TenantDashboardScreen({
                     </p>
                   </div>
                   <button
-                    onClick={() => alert('Electricity baseline reading acknowledged.')}
+                    onClick={() => onNavigate('screen-17-condition-report')}
                     className="px-3.5 py-1.5 bg-surface hover:bg-surface-subtle border border-surface-border text-brand-secondary rounded font-medium text-xs self-start sm:self-auto shrink-0 flex items-center gap-1.5"
                   >
                     <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Acknowledge</span>
+                    <span>Open Condition Report</span>
                   </button>
                 </div>
               </div>
@@ -563,13 +563,13 @@ export default function TenantDashboardScreen({
               <span className="text-[10px] font-bold uppercase text-brand-secondary block tracking-wider">Independent Legal Network</span>
               <h4 className="font-bold text-text-primary text-sm">Need Legal Agreement Support?</h4>
               <p className="text-text-secondary text-[11px] leading-relaxed">
-                Connect directly with independent advocates in Rajasthan for customized tenancy review and consultation.
+                Advocate registry integration is not connected yet. You can prepare notice drafts and mediation logs in the preview workspace.
               </p>
               <button
-                onClick={() => alert('Connecting to Rajasthan Advocate Registry...')}
+                onClick={() => onNavigate('screen-20-legal-mediation')}
                 className="w-full mt-1 py-2 bg-brand-primary hover:bg-brand-dark text-white rounded-lg font-semibold text-xs transition-colors"
               >
-                Find an Advocate in Jaipur
+                Open Notice &amp; Mediation Preview
               </button>
             </div>
           </div>

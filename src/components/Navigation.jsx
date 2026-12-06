@@ -8,7 +8,6 @@ import { SCREEN_METADATA } from '../lib/navigationRouter';
 
 export function PublicHeader({ onNavigate }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [lang, setLang] = useState(() => {
     try {
       return localStorage.getItem('nyaayos_lang') === 'hi' ? 'hi' : 'en';
@@ -17,26 +16,25 @@ export function PublicHeader({ onNavigate }) {
     }
   });
 
-  const selectLanguage = (next) => {
-    setLang(next);
-    setLangMenuOpen(false);
+  const handleLanguageChange = (next) => {
+    const valid = next === 'hi' ? 'hi' : 'en';
+    setLang(valid);
     try {
-      localStorage.setItem('nyaayos_lang', next);
-      window.dispatchEvent(new CustomEvent('nyaayos:lang-change', { detail: next }));
+      localStorage.setItem('nyaayos_lang', valid);
+      window.dispatchEvent(new CustomEvent('nyaayos:lang-change', { detail: valid }));
     } catch { /* ignore storage restrictions */ }
   };
 
   useEffect(() => {
-    if (!mobileMenuOpen && !langMenuOpen) return;
+    if (!mobileMenuOpen) return;
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         setMobileMenuOpen(false);
-        setLangMenuOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mobileMenuOpen, langMenuOpen]);
+  }, [mobileMenuOpen]);
 
   return (
     <header className="sticky top-0 w-full z-40 bg-surface/95 backdrop-blur-md border-b border-surface-border shadow-xs">
@@ -86,61 +84,20 @@ export function PublicHeader({ onNavigate }) {
           </a>
         </nav>
 
-        {/* CTA & Language Preview Dropdown */}
+        {/* CTA & Language Preview Select */}
         <div className="flex items-center gap-2 sm:gap-2.5">
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setLangMenuOpen((open) => !open)}
-              aria-haspopup="menu"
-              aria-expanded={langMenuOpen}
-              aria-label="Language preview options"
-              className="btn-tactile inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-surface-border bg-surface-subtle hover:bg-surface text-xs font-bold text-text-primary"
+          <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border border-surface-border bg-surface-subtle">
+            <Globe className="w-3.5 h-3.5 text-brand-primary shrink-0" aria-hidden="true" />
+            <select
+              aria-label="Hero language preview (full site translation pending)"
+              title="Hero language preview (full site translation pending)"
+              value={lang}
+              onChange={(e) => handleLanguageChange(e.target.value)}
+              className="bg-transparent text-xs font-bold text-text-primary focus:outline-none cursor-pointer pr-1"
             >
-              <span aria-hidden="true">{lang === 'en' ? '🇬🇧' : '🇮🇳'}</span>
-              <span>{lang === 'en' ? 'English' : 'हिन्दी'}</span>
-            </button>
-            {langMenuOpen && (
-              <div
-                role="menu"
-                aria-label="Hero language preview"
-                className="absolute right-0 mt-2 w-52 rounded-xl bg-surface border border-surface-border shadow-elevated p-1.5 z-50 text-xs"
-              >
-                <div className="px-2.5 py-1.5 text-[10px] font-semibold text-text-secondary border-b border-surface-border mb-1">
-                  Hero language preview (full site translation pending)
-                </div>
-                <button
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={lang === 'en'}
-                  onClick={() => selectLanguage('en')}
-                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left font-semibold transition-colors ${
-                    lang === 'en' ? 'bg-brand-light text-brand-primary' : 'text-text-primary hover:bg-surface-subtle'
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <span aria-hidden="true">🇬🇧</span>
-                    <span>English</span>
-                  </span>
-                  {lang === 'en' && <span className="text-[10px] font-bold">Active</span>}
-                </button>
-                <button
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={lang === 'hi'}
-                  onClick={() => selectLanguage('hi')}
-                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left font-semibold transition-colors ${
-                    lang === 'hi' ? 'bg-brand-light text-brand-primary' : 'text-text-primary hover:bg-surface-subtle'
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <span aria-hidden="true">🇮🇳</span>
-                    <span>हिन्दी</span>
-                  </span>
-                  {lang === 'hi' && <span className="text-[10px] font-bold">सक्रिय</span>}
-                </button>
-              </div>
-            )}
+              <option value="en">English</option>
+              <option value="hi">हिन्दी</option>
+            </select>
           </div>
           <button
             onClick={() => onNavigate('screen-2-signin')}

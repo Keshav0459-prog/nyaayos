@@ -749,7 +749,7 @@ app.post('/api/properties/apply', requireRole('tenant'), rateLimit(10, 15 * 60 *
     tenantId: req.user.uid,
     tenantName: req.user.displayName || 'Tenant',
     tenantEmail: req.user.email || '',
-    landlordId: 'demo-landlord-mehta',
+    landlordId: db.getUserById('demo-landlord-mehta') ? 'demo-landlord-mehta' : null,
     landlordName: listing.landlordName,
     monthlyRentPaise: listing.monthlyRentPaise,
     securityDepositPaise: listing.securityDepositPaise,
