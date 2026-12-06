@@ -1,8 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import App from './App.jsx';
 import './index.css';
-import { AuthProvider } from './context/AuthContext.jsx';
 
 const nativeFetch = window.fetch.bind(window);
 window.fetch = (input, init = {}) => {
@@ -16,13 +14,9 @@ window.fetch = (input, init = {}) => {
   return nativeFetch(input, init);
 };
 
-ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
-    <AuthProvider>
-      <App />
-    </AuthProvider>
-  </React.StrictMode>
-);
-
-
-
+const entry = import.meta.env.DEV ? import('./dev-entry.jsx') : import('./production-entry.jsx');
+entry.then(({ default: Root }) => {
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    <React.StrictMode><Root /></React.StrictMode>
+  );
+});

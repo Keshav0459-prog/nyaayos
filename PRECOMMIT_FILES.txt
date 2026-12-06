@@ -42,7 +42,6 @@ server/auth.js
 server/db.js
 server/nginx-nyaayos.conf
 server/package.json
-server/pdfGenerator.js
 server/server.js
 src/App.jsx
 src/components/ErrorBoundary.jsx

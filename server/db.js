@@ -6,8 +6,14 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'nyaayos.sqlite3');
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
+const minimumNode = [22, 13, 0];
+const runningNode = process.versions.node.split('.').map(Number);
+if (runningNode[0] < minimumNode[0] || (runningNode[0] === minimumNode[0] && runningNode[1] < minimumNode[1])) {
+  throw new Error('NyaayOS requires Node.js 22.13.0 or newer for supported node:sqlite behavior.');
+}
 if (IS_PRODUCTION && !process.env.DATA_DIR) throw new Error('Production requires an explicit DATA_DIR outside the web root.');
 if (!path.isAbsolute(DATA_DIR) && IS_PRODUCTION) throw new Error('Production DATA_DIR must be an absolute private path.');
+if (IS_PRODUCTION && process.env.SEED_DEMO === '1') throw new Error('SEED_DEMO is forbidden when NODE_ENV=production.');
 fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
 try { fs.chmodSync(DATA_DIR, 0o700); } catch { if (IS_PRODUCTION) throw new Error('Unable to restrict production DATA_DIR permissions.'); }
 
@@ -51,9 +57,21 @@ function saveJson(name, items) {
   try { fs.chmodSync(filePath, 0o600); } catch { /* Development only fallback. */ }
 }
 
+function moneyToPaise(paiseValue, legacyRupees = 0) {
+  return Number.isSafeInteger(paiseValue) ? paiseValue : Math.round((Number(legacyRupees) || 0) * 100);
+}
+
 // Initialize tables if using SQLite
 if (useSqlite) {
   sqliteDb.exec(`
+    CREATE TABLE IF NOT EXISTS waitlist_notifications (
+      id TEXT PRIMARY KEY,
+      moduleId TEXT NOT NULL,
+      moduleTitle TEXT,
+      email TEXT NOT NULL,
+      createdAt TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS users (
       uid TEXT PRIMARY KEY,
       displayName TEXT,
@@ -85,9 +103,9 @@ if (useSqlite) {
       tenantPhone TEXT,
       landlordName TEXT,
       landlordEmail TEXT,
-      monthlyRent REAL,
-      securityDeposit REAL,
-      depositMonths INTEGER DEFAULT 2,
+      monthlyRentPaise INTEGER,
+      securityDepositPaise INTEGER,
+      depositMonths INTEGER DEFAULT 1,
       tenancyPeriodMonths INTEGER DEFAULT 11,
       startDate TEXT,
       endDate TEXT,
@@ -95,7 +113,7 @@ if (useSqlite) {
       status TEXT,
       disputeStatus TEXT DEFAULT 'None',
       noticePeriodDays INTEGER DEFAULT 30,
-      maintenanceCharges REAL DEFAULT 0,
+      maintenanceChargesPaise INTEGER,
       electricityMeterNo TEXT,
       waterMeterNo TEXT,
       registeredUnderAct TEXT,
@@ -112,8 +130,8 @@ if (useSqlite) {
       state TEXT DEFAULT 'Rajasthan',
       pincode TEXT,
       propertyType TEXT,
-      monthlyRent REAL,
-      securityDeposit REAL,
+      monthlyRentPaise INTEGER,
+      securityDepositPaise INTEGER,
       status TEXT,
       activeTenancyId TEXT,
       currentTenantName TEXT,
@@ -126,7 +144,7 @@ if (useSqlite) {
       tenantId TEXT,
       landlordId TEXT,
       month TEXT,
-      amount REAL,
+      amountPaise INTEGER,
       paymentDate TEXT,
       paymentMethod TEXT,
       transactionRef TEXT,
@@ -216,16 +234,6 @@ if (useSqlite) {
       createdAt TEXT NOT NULL
     );
 
-    CREATE TABLE IF NOT EXISTS condition_otps (
-      reportId TEXT NOT NULL,
-      uid TEXT NOT NULL,
-      codeHash TEXT NOT NULL,
-      expiresAt INTEGER NOT NULL,
-      attempts INTEGER NOT NULL DEFAULT 0,
-      createdAt TEXT NOT NULL,
-      PRIMARY KEY (reportId, uid)
-    );
-
     CREATE TABLE IF NOT EXISTS condition_evidence (
       id TEXT PRIMARY KEY,
       reportId TEXT NOT NULL,
@@ -258,6 +266,32 @@ if (useSqlite) {
       createdAt TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS legal_notices (
+      id TEXT PRIMARY KEY,
+      tenancyId TEXT NOT NULL,
+      createdBy TEXT NOT NULL,
+      noticeType TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      bodyText TEXT NOT NULL,
+      voiceTranscriptHi TEXT DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'submitted_for_review',
+      advocateNotes TEXT DEFAULT '',
+      reviewedBy TEXT,
+      reviewedAt TEXT,
+      createdAt TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS mediation_messages (
+      id TEXT PRIMARY KEY,
+      tenancyId TEXT NOT NULL,
+      senderUid TEXT NOT NULL,
+      senderName TEXT NOT NULL,
+      senderRole TEXT NOT NULL,
+      message TEXT NOT NULL,
+      language TEXT DEFAULT 'en',
+      createdAt TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS audit_logs (
       id TEXT PRIMARY KEY,
       action TEXT,
@@ -281,6 +315,25 @@ if (useSqlite) {
   try { sqliteDb.exec('UPDATE deposit_clocks SET closedAt = closeddt WHERE closedAt IS NULL'); } catch { /* Old column is absent. */ }
   try { sqliteDb.exec('ALTER TABLE deposit_deductions ADD COLUMN respondedAt TEXT'); } catch { /* already present. */ }
   try { sqliteDb.exec('UPDATE deposit_deductions SET respondedAt = respondeddt WHERE respondedAt IS NULL'); } catch { /* Old column is absent. */ }
+  try { sqliteDb.exec('ALTER TABLE rent_records ADD COLUMN amountPaise INTEGER'); } catch { /* already present. */ }
+  try { sqliteDb.exec('UPDATE rent_records SET amountPaise = CAST(ROUND(amount * 100) AS INTEGER) WHERE amountPaise IS NULL'); } catch { /* Legacy table is not initialized yet. */ }
+  try { sqliteDb.exec('ALTER TABLE tenancies ADD COLUMN monthlyRentPaise INTEGER'); } catch { /* already present. */ }
+  try { sqliteDb.exec('ALTER TABLE tenancies ADD COLUMN securityDepositPaise INTEGER'); } catch { /* already present. */ }
+  try { sqliteDb.exec('ALTER TABLE tenancies ADD COLUMN maintenanceChargesPaise INTEGER'); } catch { /* already present. */ }
+  try { sqliteDb.exec('ALTER TABLE properties ADD COLUMN monthlyRentPaise INTEGER'); } catch { /* already present. */ }
+  try { sqliteDb.exec('ALTER TABLE properties ADD COLUMN securityDepositPaise INTEGER'); } catch { /* already present. */ }
+  try { sqliteDb.exec('UPDATE tenancies SET monthlyRentPaise = CAST(ROUND(COALESCE(monthlyRent, 0) * 100) AS INTEGER) WHERE monthlyRentPaise IS NULL'); } catch { /* Legacy table is not initialized yet. */ }
+  try { sqliteDb.exec('UPDATE tenancies SET securityDepositPaise = CAST(ROUND(COALESCE(securityDeposit, 0) * 100) AS INTEGER) WHERE securityDepositPaise IS NULL'); } catch { /* Legacy table is not initialized yet. */ }
+  try { sqliteDb.exec('UPDATE tenancies SET maintenanceChargesPaise = CAST(ROUND(COALESCE(maintenanceCharges, 0) * 100) AS INTEGER) WHERE maintenanceChargesPaise IS NULL'); } catch { /* Legacy table is not initialized yet. */ }
+  try { sqliteDb.exec('UPDATE properties SET monthlyRentPaise = CAST(ROUND(COALESCE(monthlyRent, 0) * 100) AS INTEGER) WHERE monthlyRentPaise IS NULL'); } catch { /* Legacy table is not initialized yet. */ }
+  try { sqliteDb.exec('UPDATE properties SET securityDepositPaise = CAST(ROUND(COALESCE(securityDeposit, 0) * 100) AS INTEGER) WHERE securityDepositPaise IS NULL'); } catch { /* Legacy table is not initialized yet. */ }
+  for (const [table, column] of [['tenancies', 'monthlyRent'], ['tenancies', 'securityDeposit'], ['tenancies', 'maintenanceCharges'], ['properties', 'monthlyRent'], ['properties', 'securityDeposit'], ['rent_records', 'amount']]) {
+    const exists = sqliteDb.prepare(`PRAGMA table_info(${table})`).all().some(item => item.name === column);
+    if (exists) {
+      try { sqliteDb.exec(`ALTER TABLE ${table} DROP COLUMN ${column}`); }
+      catch { throw new Error(`Unable to finish integer-paise migration for ${table}.${column}.`); }
+    }
+  }
 }
 
 // Seed Initial Data
@@ -341,7 +394,7 @@ const SEED_TENANCIES = [
     tenantId: 'demo-tenant-arjun',
     assignedAdvocateId: 'demo-advocate-rajeshwar',
     propertyName: 'Flat 402, Royal Palms',
-    propertyAddress: 'Flat 402, Royal Palms, C-Scheme, dshok Nagar, Jaipur, Rajasthan 302001',
+    propertyAddress: 'Flat 402, Royal Palms, C-Scheme, Ashok Nagar, Jaipur, Rajasthan 302001',
     city: 'Jaipur',
     state: 'Rajasthan',
     tenantName: 'Arjun Sharma',
@@ -351,7 +404,7 @@ const SEED_TENANCIES = [
     landlordEmail: 'rcmehta@example.com',
     monthlyRent: 18500,
     securityDeposit: 37000,
-    depositMonths: 2,
+    depositMonths: 1,
     tenancyPeriodMonths: 11,
     startDate: '2025-02-01',
     endDate: '2026-01-01',
@@ -373,7 +426,7 @@ const SEED_PROPERTIES = [
     propertyId: 'prop-demo-1',
     ownerId: 'demo-landlord-mehta',
     name: 'Flat 402, Royal Palms',
-    address: 'Flat 402, Royal Palms, C-Scheme, dshok Nagar',
+    address: 'Flat 402, Royal Palms, C-Scheme, Ashok Nagar',
     city: 'Jaipur',
     state: 'Rajasthan',
     pincode: '302001',
@@ -413,9 +466,9 @@ const SEED_RENT_RECORDS = [
     paymentDate: '2025-01-04',
     paymentMethod: 'UPI',
     transactionRef: 'UPI/500412891024/HDFC',
-    status: 'Verified',
+    status: 'recorded_by_tenant',
     isAdvance: 0,
-    notes: 'January 2025 rent payment via UPI. Verified by counterparty.',
+    notes: 'Example record. Self-reported by tenant; payment not independently verified.',
     receiptHash: 'c7f901a88b89c3132d78e7c10b77e812d45c8fa47c07e2bf929f3456810a9c8b',
     createdAt: '2025-01-04T14:30:00.000Z'
   },
@@ -429,7 +482,7 @@ const SEED_RENT_RECORDS = [
     paymentDate: '2024-12-05',
     paymentMethod: 'NEFT',
     transactionRef: 'NEFT/N12058190248/SBI',
-    status: 'Verified',
+    status: 'recorded_by_tenant',
     isAdvance: 0,
     notes: 'December 2024 rent payment via NEFT.',
     receiptHash: 'b5a882d91a92e3124f68e7c10b77e812d45c8fa47c07e2bf929f3456810a8b7a',
@@ -518,7 +571,7 @@ const SEED_NOTIFICATIONS = [
     userId: 'demo-tenant-arjun',
     senderId: 'demo-landlord-mehta',
     title: 'Rent Receipt dcknowledged',
-    message: 'January 2025 rent receipt of ₹18,500 has been verified and recorded on ledger.',
+    message: 'January 2025 rent entry was self-reported by the tenant and added to the ledger. Payment was not independently verified.',
     type: 'PAYMENT_VERIFIED',
     read: 1,
     createdAt: '2025-01-04T15:00:00.000Z'
@@ -559,33 +612,33 @@ function seedDatabase() {
     const tenancyCount = sqliteDb.prepare('SELECT COUNT(*) as count FROM tenancies').get().count;
     if (tenancyCount === 0) {
       const insertTenancy = sqliteDb.prepare(`
-        INSERT INTO tenancies (id, tenancyId, propertyId, landlordId, tenantId, assignedAdvocateId, propertyName, propertyAddress, city, state, tenantName, tenantEmail, tenantPhone, landlordName, landlordEmail, monthlyRent, securityDeposit, depositMonths, tenancyPeriodMonths, startDate, endDate, agreementStatus, status, disputeStatus, noticePeriodDays, maintenanceCharges, electricityMeterNo, waterMeterNo, registeredUnderAct, createdAt)
+        INSERT INTO tenancies (id, tenancyId, propertyId, landlordId, tenantId, assignedAdvocateId, propertyName, propertyAddress, city, state, tenantName, tenantEmail, tenantPhone, landlordName, landlordEmail, monthlyRentPaise, securityDepositPaise, depositMonths, tenancyPeriodMonths, startDate, endDate, agreementStatus, status, disputeStatus, noticePeriodDays, maintenanceChargesPaise, electricityMeterNo, waterMeterNo, registeredUnderAct, createdAt)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       for (const t of SEED_TENANCIES) {
-        insertTenancy.run(t.id, t.tenancyId, t.propertyId, t.landlordId, t.tenantId, t.assignedAdvocateId, t.propertyName, t.propertyAddress, t.city, t.state, t.tenantName, t.tenantEmail, t.tenantPhone, t.landlordName, t.landlordEmail, t.monthlyRent, t.securityDeposit, t.depositMonths, t.tenancyPeriodMonths, t.startDate, t.endDate, t.agreementStatus, t.status, t.disputeStatus, t.noticePeriodDays, t.maintenanceCharges, t.electricityMeterNo, t.waterMeterNo, t.registeredUnderAct, t.createdAt);
+        insertTenancy.run(t.id, t.tenancyId, t.propertyId, t.landlordId, t.tenantId, t.assignedAdvocateId, t.propertyName, t.propertyAddress, t.city, t.state, t.tenantName, t.tenantEmail, t.tenantPhone, t.landlordName, t.landlordEmail, Math.round(Number(t.monthlyRent) * 100), Math.round(Number(t.securityDeposit) * 100), t.depositMonths, t.tenancyPeriodMonths, t.startDate, t.endDate, t.agreementStatus, t.status, t.disputeStatus, t.noticePeriodDays, Math.round(Number(t.maintenanceCharges) * 100), t.electricityMeterNo, t.waterMeterNo, t.registeredUnderAct, t.createdAt);
       }
     }
 
     const propCount = sqliteDb.prepare('SELECT COUNT(*) as count FROM properties').get().count;
     if (propCount === 0) {
       const insertProp = sqliteDb.prepare(`
-        INSERT INTO properties (id, propertyId, ownerId, name, address, city, state, pincode, propertyType, monthlyRent, securityDeposit, status, activeTenancyId, currentTenantName, createdAt)
+        INSERT INTO properties (id, propertyId, ownerId, name, address, city, state, pincode, propertyType, monthlyRentPaise, securityDepositPaise, status, activeTenancyId, currentTenantName, createdAt)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       for (const p of SEED_PROPERTIES) {
-        insertProp.run(p.id, p.propertyId, p.ownerId, p.name, p.address, p.city, p.state, p.pincode, p.propertyType, p.monthlyRent, p.securityDeposit, p.status, p.activeTenancyId || null, p.currentTenantName || null, p.createdAt);
+        insertProp.run(p.id, p.propertyId, p.ownerId, p.name, p.address, p.city, p.state, p.pincode, p.propertyType, Math.round(Number(p.monthlyRent) * 100), Math.round(Number(p.securityDeposit) * 100), p.status, p.activeTenancyId || null, p.currentTenantName || null, p.createdAt);
       }
     }
 
     const rentCount = sqliteDb.prepare('SELECT COUNT(*) as count FROM rent_records').get().count;
     if (rentCount === 0) {
       const insertRent = sqliteDb.prepare(`
-        INSERT INTO rent_records (id, tenancyId, tenantId, landlordId, month, amount, paymentDate, paymentMethod, transactionRef, status, isAdvance, notes, receiptHash, createdAt)
+        INSERT INTO rent_records (id, tenancyId, tenantId, landlordId, month, amountPaise, paymentDate, paymentMethod, transactionRef, status, isAdvance, notes, receiptHash, createdAt)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       for (const r of SEED_RENT_RECORDS) {
-        insertRent.run(r.id, r.tenancyId, r.tenantId, r.landlordId, r.month, r.amount, r.paymentDate, r.paymentMethod, r.transactionRef, r.status, r.isAdvance ? 1 : 0, r.notes, r.receiptHash, r.createdAt);
+        insertRent.run(r.id, r.tenancyId, r.tenantId, r.landlordId, r.month, Math.round(Number(r.amount) * 100), r.paymentDate, r.paymentMethod, r.transactionRef, r.status, r.isAdvance ? 1 : 0, r.notes, r.receiptHash, r.createdAt);
       }
     }
 
@@ -624,9 +677,9 @@ function seedDatabase() {
   } else {
     // JSON Fallback Seeding
     if (getJson('users').length === 0) saveJson('users', SEED_USERS);
-    if (getJson('tenancies').length === 0) saveJson('tenancies', SEED_TENANCIES);
-    if (getJson('properties').length === 0) saveJson('properties', SEED_PROPERTIES);
-    if (getJson('rentRecords').length === 0) saveJson('rentRecords', SEED_RENT_RECORDS);
+    if (getJson('tenancies').length === 0) saveJson('tenancies', SEED_TENANCIES.map(row => ({ id: row.id, tenancyId: row.tenancyId, propertyId: row.propertyId, landlordId: row.landlordId, tenantId: row.tenantId, assignedAdvocateId: row.assignedAdvocateId, propertyName: row.propertyName, propertyAddress: row.propertyAddress, city: row.city, state: row.state, tenantName: row.tenantName, tenantEmail: row.tenantEmail, tenantPhone: row.tenantPhone, landlordName: row.landlordName, landlordEmail: row.landlordEmail, monthlyRentPaise: Math.round(Number(row.monthlyRent) * 100), securityDepositPaise: Math.round(Number(row.securityDeposit) * 100), depositMonths: row.depositMonths, tenancyPeriodMonths: row.tenancyPeriodMonths, startDate: row.startDate, endDate: row.endDate, agreementStatus: row.agreementStatus, status: row.status, disputeStatus: row.disputeStatus, noticePeriodDays: row.noticePeriodDays, maintenanceChargesPaise: Math.round(Number(row.maintenanceCharges) * 100), electricityMeterNo: row.electricityMeterNo, waterMeterNo: row.waterMeterNo, registeredUnderAct: row.registeredUnderAct, createdAt: row.createdAt })));
+    if (getJson('properties').length === 0) saveJson('properties', SEED_PROPERTIES.map(row => ({ id: row.id, propertyId: row.propertyId, ownerId: row.ownerId, name: row.name, address: row.address, city: row.city, state: row.state, pincode: row.pincode, propertyType: row.propertyType, monthlyRentPaise: Math.round(Number(row.monthlyRent) * 100), securityDepositPaise: Math.round(Number(row.securityDeposit) * 100), status: row.status, activeTenancyId: row.activeTenancyId, currentTenantName: row.currentTenantName, createdAt: row.createdAt })));
+    if (getJson('rentRecords').length === 0) saveJson('rentRecords', SEED_RENT_RECORDS.map(row => ({ id: row.id, tenancyId: row.tenancyId, tenantId: row.tenantId, landlordId: row.landlordId, month: row.month, amountPaise: Math.round(Number(row.amount) * 100), paymentDate: row.paymentDate, paymentMethod: row.paymentMethod, transactionRef: row.transactionRef, status: row.status, isAdvance: row.isAdvance, notes: row.notes, receiptHash: row.receiptHash, createdAt: row.createdAt })));
     if (getJson('documents').length === 0) saveJson('documents', SEED_DOCUMENTS);
     if (getJson('notifications').length === 0) saveJson('notifications', SEED_NOTIFICATIONS);
     if (getJson('advocateQueue').length === 0) saveJson('advocateQueue', SEED_QUEUE);
@@ -635,14 +688,70 @@ function seedDatabase() {
 
 seedDatabase();
 
+if (!useSqlite) {
+  const migrateJsonMoney = (name, mappings) => {
+    let changed = false;
+    const rows = getJson(name).map(row => {
+      const normalized = { ...row };
+      for (const [paiseKey, rupeeKey, fallbackKey] of mappings) {
+        if (normalized[paiseKey] === undefined || normalized[rupeeKey] !== undefined || (fallbackKey && normalized[fallbackKey] !== undefined)) changed = true;
+        normalized[paiseKey] = moneyToPaise(normalized[paiseKey], normalized[rupeeKey] ?? (fallbackKey ? normalized[fallbackKey] : 0));
+        delete normalized[rupeeKey];
+        if (fallbackKey) delete normalized[fallbackKey];
+      }
+      return normalized;
+    });
+    if (changed) saveJson(name, rows);
+  };
+  migrateJsonMoney('tenancies', [['monthlyRentPaise', 'monthlyRent'], ['securityDepositPaise', 'securityDeposit'], ['maintenanceChargesPaise', 'maintenanceCharges']]);
+  migrateJsonMoney('properties', [['monthlyRentPaise', 'monthlyRent', 'rent'], ['securityDepositPaise', 'securityDeposit', 'deposit']]);
+  migrateJsonMoney('rentRecords', [['amountPaise', 'amount', 'amountPaid']]);
+}
+
 // Export Clean Unified Database API
 module.exports = {
   isUsingSqlite: () => useSqlite,
+  close() { if (useSqlite) sqliteDb.close(); },
 
   // Users
   getUsers() {
     if (useSqlite) return sqliteDb.prepare('SELECT * FROM users').all();
     return getJson('users');
+  },
+
+  getPendingManagerRequests() {
+    const users = this.getUsers().filter(user => user.agentStatus === 'pending' && user.role === 'tenant');
+    return users.map(user => ({ uid: user.uid, displayName: user.displayName, email: user.email, createdAt: user.createdAt }));
+  },
+
+  resolveManagerRequest(uid, approve, actorUid) {
+    const nextStatus = approve ? 'approved' : 'rejected';
+    const nextRole = approve ? 'landlord' : 'tenant';
+    if (useSqlite) {
+      sqliteDb.exec('BEGIN IMMEDIATE');
+      try {
+        const result = sqliteDb.prepare("UPDATE users SET role = ?, agentStatus = ?, verifiedAdvocate = 0, token_version = COALESCE(token_version, 0) + 1 WHERE uid = ? AND role = 'tenant' AND agentStatus = 'pending'")
+          .run(nextRole, nextStatus, uid);
+        if (!result.changes) { sqliteDb.exec('ROLLBACK'); return null; }
+        this.recordAuditLog({ action: approve ? 'MANAGER_ROLE_APPROVED' : 'MANAGER_ROLE_REJECTED', actorUid, targetId: uid, details: { decision: nextStatus } });
+        sqliteDb.exec('COMMIT');
+        const user = this.getUserById(uid);
+        return { uid: user.uid, displayName: user.displayName, email: user.email, role: user.role, agentStatus: user.agentStatus };
+      } catch (error) {
+        try { sqliteDb.exec('ROLLBACK'); } catch { /* Transaction already ended. */ }
+        throw error;
+      }
+    }
+    const users = getJson('users');
+    const user = users.find(item => item.uid === uid && item.role === 'tenant' && item.agentStatus === 'pending');
+    if (!user) return null;
+    user.role = nextRole;
+    user.agentStatus = nextStatus;
+    user.verifiedAdvocate = false;
+    user.token_version = Number(user.token_version || 0) + 1;
+    saveJson('users', users);
+    this.recordAuditLog({ action: approve ? 'MANAGER_ROLE_APPROVED' : 'MANAGER_ROLE_REJECTED', actorUid, targetId: uid, details: { decision: nextStatus } });
+    return { uid: user.uid, displayName: user.displayName, email: user.email, role: user.role, agentStatus: user.agentStatus };
   },
 
   getUserByEmail(email) {
@@ -678,10 +787,10 @@ module.exports = {
     if (useSqlite) {
       const user = this.getUserById(uid);
       if (!user) return null;
-      sqliteDb.prepare('UPDATE users SET role = ?, verifiedAdvocate = ?, token_version = COALESCE(token_version, 0) + 1 WHERE uid = ?')
-        .run(role, role === 'advocate' ? 1 : 0, uid);
+      sqliteDb.prepare('UPDATE users SET role = ?, verifiedAdvocate = ?, agentStatus = ?, token_version = COALESCE(token_version, 0) + 1 WHERE uid = ?')
+        .run(role, role === 'advocate' ? 1 : 0, role === 'landlord' ? 'approved' : 'none', uid);
       const updated = this.getUserById(uid);
-      this.recordAuditLog({ action: 'ROLE_CHdNGED', actorUid: actor, targetId: uid, details: { oldRole: user.role, role } });
+      this.recordAuditLog({ action: 'ROLE_CHANGED', actorUid: actor, targetId: uid, details: { oldRole: user.role, role } });
       return updated;
     }
     const users = getJson('users');
@@ -690,9 +799,32 @@ module.exports = {
     const oldRole = user.role;
     user.role = role;
     user.verifiedAdvocate = role === 'advocate';
+    user.agentStatus = role === 'landlord' ? 'approved' : 'none';
     user.token_version = Number(user.token_version || 0) + 1;
     saveJson('users', users);
-    this.recordAuditLog({ action: 'ROLE_CHdNGED', actorUid: actor, targetId: uid, details: { oldRole, role } });
+    this.recordAuditLog({ action: 'ROLE_CHANGED', actorUid: actor, targetId: uid, details: { oldRole, role } });
+    return user;
+  },
+
+  setUserOnboardingRole(uid, selectedRole) {
+    const allowed = ['tenant', 'landlord', 'advocate'];
+    const role = allowed.includes(selectedRole) ? selectedRole : 'tenant';
+    if (useSqlite) {
+      const user = this.getUserById(uid);
+      if (!user || user.role === 'admin') return user;
+      const agentStatus = role === 'landlord' ? (user.agentStatus === 'approved' ? 'approved' : 'pending') : 'none';
+      const verifiedAdvocate = role === 'advocate' ? (user.verifiedAdvocate ? 1 : 0) : 0;
+      sqliteDb.prepare('UPDATE users SET role = ?, verifiedAdvocate = ?, agentStatus = ? WHERE uid = ?')
+        .run(role, verifiedAdvocate, agentStatus, uid);
+      return this.getUserById(uid);
+    }
+    const users = getJson('users');
+    const user = users.find(entry => entry.uid === uid);
+    if (!user || user.role === 'admin') return user;
+    user.role = role;
+    user.verifiedAdvocate = role === 'advocate' ? Boolean(user.verifiedAdvocate) : false;
+    user.agentStatus = role === 'landlord' ? (user.agentStatus === 'approved' ? 'approved' : 'pending') : 'none';
+    saveJson('users', users);
     return user;
   },
 
@@ -724,46 +856,68 @@ module.exports = {
 
   // Tenancies
   getTenancies(userId, role) {
+    const normalize = tenancy => {
+      const normalized = {
+        ...tenancy,
+        monthlyRentPaise: moneyToPaise(tenancy.monthlyRentPaise, tenancy.monthlyRent),
+        securityDepositPaise: moneyToPaise(tenancy.securityDepositPaise, tenancy.securityDeposit),
+        maintenanceChargesPaise: moneyToPaise(tenancy.maintenanceChargesPaise, tenancy.maintenanceCharges)
+      };
+      delete normalized.monthlyRent;
+      delete normalized.securityDeposit;
+      delete normalized.maintenanceCharges;
+      return normalized;
+    };
     if (useSqlite) {
-      if (!userId) return sqliteDb.prepare('SELECT * FROM tenancies').all();
+      if (!userId) return sqliteDb.prepare('SELECT * FROM tenancies').all().map(normalize);
       if (role === 'landlord') {
-        return sqliteDb.prepare('SELECT * FROM tenancies WHERE landlordId = ?').all(userId);
+        return sqliteDb.prepare('SELECT * FROM tenancies WHERE landlordId = ?').all(userId).map(normalize);
       }
       if (role === 'advocate') {
-        return sqliteDb.prepare('SELECT * FROM tenancies WHERE assignedAdvocateId = ? OR assignedAdvocateId IS NULL').all(userId);
+        return sqliteDb.prepare('SELECT * FROM tenancies WHERE assignedAdvocateId = ? OR assignedAdvocateId IS NULL').all(userId).map(normalize);
       }
-      return sqliteDb.prepare('SELECT * FROM tenancies WHERE tenantId = ? OR landlordId = ?').all(userId, userId);
+      return sqliteDb.prepare('SELECT * FROM tenancies WHERE tenantId = ? OR landlordId = ?').all(userId, userId).map(normalize);
     }
     const tenancies = getJson('tenancies');
-    if (!userId) return tenancies;
+    if (!userId) return tenancies.map(normalize);
     return tenancies.filter(t => {
       if (role === 'landlord') return t.landlordId === userId;
       if (role === 'advocate') return t.assignedAdvocateId === userId || !t.assignedAdvocateId;
       return t.tenantId === userId || t.landlordId === userId;
-    });
+    }).map(normalize);
   },
 
   getTenancyById(id) {
     if (useSqlite) {
-      return sqliteDb.prepare('SELECT * FROM tenancies WHERE id = ? OR tenancyId = ?').get(id, id) || null;
+      const tenancy = sqliteDb.prepare('SELECT * FROM tenancies WHERE id = ? OR tenancyId = ?').get(id, id) || null;
+      if (!tenancy) return null;
+      tenancy.monthlyRentPaise = moneyToPaise(Number(tenancy.monthlyRentPaise), Number(tenancy.monthlyRent));
+      tenancy.securityDepositPaise = moneyToPaise(Number(tenancy.securityDepositPaise), Number(tenancy.securityDeposit));
+      tenancy.maintenanceChargesPaise = moneyToPaise(Number(tenancy.maintenanceChargesPaise), Number(tenancy.maintenanceCharges));
+      delete tenancy.monthlyRent; delete tenancy.securityDeposit; delete tenancy.maintenanceCharges;
+      return tenancy;
     }
-    return getJson('tenancies').find(t => t.id === id || t.tenancyId === id) || null;
+    const tenancy = getJson('tenancies').find(t => t.id === id || t.tenancyId === id) || null;
+    if (!tenancy) return null;
+    const normalized = { ...tenancy, monthlyRentPaise: moneyToPaise(tenancy.monthlyRentPaise, tenancy.monthlyRent), securityDepositPaise: moneyToPaise(tenancy.securityDepositPaise, tenancy.securityDeposit), maintenanceChargesPaise: moneyToPaise(tenancy.maintenanceChargesPaise, tenancy.maintenanceCharges) };
+    delete normalized.monthlyRent; delete normalized.securityDeposit; delete normalized.maintenanceCharges;
+    return normalized;
   },
 
   createTenancy(t) {
     if (useSqlite) {
       sqliteDb.prepare(`
-        INSERT INTO tenancies (id, tenancyId, propertyId, landlordId, tenantId, assignedAdvocateId, propertyName, propertyAddress, city, state, tenantName, tenantEmail, tenantPhone, landlordName, landlordEmail, monthlyRent, securityDeposit, depositMonths, tenancyPeriodMonths, startDate, endDate, agreementStatus, status, disputeStatus, noticePeriodDays, maintenanceCharges, electricityMeterNo, waterMeterNo, registeredUnderAct, createdAt)
+        INSERT INTO tenancies (id, tenancyId, propertyId, landlordId, tenantId, assignedAdvocateId, propertyName, propertyAddress, city, state, tenantName, tenantEmail, tenantPhone, landlordName, landlordEmail, monthlyRentPaise, securityDepositPaise, depositMonths, tenancyPeriodMonths, startDate, endDate, agreementStatus, status, disputeStatus, noticePeriodDays, maintenanceChargesPaise, electricityMeterNo, waterMeterNo, registeredUnderAct, createdAt)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         t.id, t.tenancyId || t.id, t.propertyId || null, t.landlordId || null, t.tenantId || null, t.assignedAdvocateId || null,
         t.propertyName || 'Residential Tenancy', t.propertyAddress || '', t.city || 'Jaipur', t.state || 'Rajasthan',
         t.tenantName || 'Tenant', t.tenantEmail || '', t.tenantPhone || '', t.landlordName || 'Landlord', t.landlordEmail || '',
-        Number(t.monthlyRent) || 0, Number(t.securityDeposit) || 0,
-        Number(t.depositMonths) || 2, Number(t.tenancyPeriodMonths) || 11,
+        moneyToPaise(t.monthlyRentPaise, t.monthlyRent), moneyToPaise(t.securityDepositPaise, t.securityDeposit),
+        Number(t.depositMonths) || 1, Number(t.tenancyPeriodMonths) || 11,
         t.startDate || '', t.endDate || '', t.agreementStatus || 'Draft Pending Review',
         t.status || 'awaiting_review', t.disputeStatus || 'None',
-        Number(t.noticePeriodDays) || 30, Number(t.maintenanceCharges) || 0,
+        Number(t.noticePeriodDays) || 30, moneyToPaise(t.maintenanceChargesPaise, t.maintenanceCharges),
         t.electricityMeterNo || '', t.waterMeterNo || '',
         t.registeredUnderAct || 'Rajasthan Rent Control Act, 2001 (Section 22)',
         t.createdAt || new Date().toISOString()
@@ -771,9 +925,11 @@ module.exports = {
       return this.getTenancyById(t.id);
     }
     const tenancies = getJson('tenancies');
-    tenancies.unshift(t);
+    const normalizedTenancy = { ...t, monthlyRentPaise: moneyToPaise(t.monthlyRentPaise, t.monthlyRent), securityDepositPaise: moneyToPaise(t.securityDepositPaise, t.securityDeposit), maintenanceChargesPaise: moneyToPaise(t.maintenanceChargesPaise, t.maintenanceCharges) };
+    delete normalizedTenancy.monthlyRent; delete normalizedTenancy.securityDeposit; delete normalizedTenancy.maintenanceCharges;
+    tenancies.unshift(normalizedTenancy);
     saveJson('tenancies', tenancies);
-    return t;
+    return normalizedTenancy;
   },
 
   updateTenancyStatus(id, status, agreementStatus) {
@@ -794,35 +950,58 @@ module.exports = {
 
   // Properties
   getProperties(ownerId) {
+    const normalize = property => {
+      const normalized = { ...property, monthlyRentPaise: moneyToPaise(property.monthlyRentPaise, property.monthlyRent), securityDepositPaise: moneyToPaise(property.securityDepositPaise, property.securityDeposit) };
+      delete normalized.monthlyRent; delete normalized.securityDeposit;
+      return normalized;
+    };
     if (useSqlite) {
-      if (ownerId) return sqliteDb.prepare('SELECT * FROM properties WHERE ownerId = ?').all(ownerId);
-      return sqliteDb.prepare('SELECT * FROM properties').all();
+      if (ownerId) return sqliteDb.prepare('SELECT * FROM properties WHERE ownerId = ?').all(ownerId).map(normalize);
+      return sqliteDb.prepare('SELECT * FROM properties').all().map(normalize);
     }
     const properties = getJson('properties');
-    if (ownerId) return properties.filter(p => p.ownerId === ownerId);
-    return properties;
+    if (ownerId) return properties.filter(p => p.ownerId === ownerId).map(normalize);
+    return properties.map(normalize);
   },
 
   createProperty(p) {
     if (useSqlite) {
       sqliteDb.prepare(`
-        INSERT INTO properties (id, propertyId, ownerId, name, address, city, state, pincode, propertyType, monthlyRent, securityDeposit, status, activeTenancyId, currentTenantName, createdAt)
+        INSERT INTO properties (id, propertyId, ownerId, name, address, city, state, pincode, propertyType, monthlyRentPaise, securityDepositPaise, status, activeTenancyId, currentTenantName, createdAt)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         p.id, p.propertyId || p.id, p.ownerId || null, p.name || 'Rajasthan Property',
         p.address || '', p.city || 'Jaipur', p.state || 'Rajasthan',
         p.pincode || p.pinCode || p.pin || '302001',
         p.propertyType || p.type || 'Residential Apartment',
-        Number(p.monthlyRent || p.rent) || 0, Number(p.securityDeposit || p.deposit) || 0,
+        moneyToPaise(p.monthlyRentPaise, p.monthlyRent || p.rent), moneyToPaise(p.securityDepositPaise, p.securityDeposit || p.deposit),
         p.status || 'Vacant', p.activeTenancyId || null, p.currentTenantName || null,
         p.createdAt || new Date().toISOString()
       );
       return p;
     }
     const properties = getJson('properties');
-    properties.unshift(p);
+    const normalizedProperty = { ...p, monthlyRentPaise: moneyToPaise(p.monthlyRentPaise, p.monthlyRent || p.rent), securityDepositPaise: moneyToPaise(p.securityDepositPaise, p.securityDeposit || p.deposit) };
+    delete normalizedProperty.monthlyRent; delete normalizedProperty.securityDeposit; delete normalizedProperty.rent; delete normalizedProperty.deposit;
+    properties.unshift(normalizedProperty);
     saveJson('properties', properties);
-    return p;
+    return normalizedProperty;
+  },
+
+  updatePropertyTenancy(propertyId, activeTenancyId, status, currentTenantName) {
+    if (useSqlite) {
+      sqliteDb.prepare('UPDATE properties SET activeTenancyId = ?, status = ?, currentTenantName = ? WHERE id = ? OR propertyId = ?')
+        .run(activeTenancyId, status, currentTenantName || null, propertyId, propertyId);
+      return this.getProperties().find(property => property.id === propertyId || property.propertyId === propertyId) || null;
+    }
+    const properties = getJson('properties');
+    const property = properties.find(item => item.id === propertyId || item.propertyId === propertyId);
+    if (!property) return null;
+    property.activeTenancyId = activeTenancyId;
+    property.status = status;
+    property.currentTenantName = currentTenantName || null;
+    saveJson('properties', properties);
+    return property;
   },
 
   // Rent Records
@@ -832,29 +1011,37 @@ module.exports = {
       return sqliteDb.prepare('SELECT * FROM rent_records ORDER BY createdAt DESC').all();
     }
     const records = getJson('rentRecords');
-    if (tenancyId) return records.filter(r => r.tenancyId === tenancyId);
-    return records;
+    const scoped = tenancyId ? records.filter(r => r.tenancyId === tenancyId) : records;
+    return scoped.map(record => {
+      const normalized = { ...record, amountPaise: Number.isSafeInteger(record.amountPaise) ? record.amountPaise : Math.round(Number(record.amount || record.amountPaid || 0) * 100) };
+      delete normalized.amount; delete normalized.amountPaid;
+      return normalized;
+    });
   },
 
   createRentRecord(r) {
     if (useSqlite) {
       sqliteDb.prepare(`
-        INSERT INTO rent_records (id, tenancyId, tenantId, landlordId, month, amount, paymentDate, paymentMethod, transactionRef, status, isAdvance, notes, receiptHash, createdAt)
+        INSERT INTO rent_records (id, tenancyId, tenantId, landlordId, month, amountPaise, paymentDate, paymentMethod, transactionRef, status, isAdvance, notes, receiptHash, createdAt)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         r.id, r.tenancyId || null, r.tenantId || null, r.landlordId || null,
-        r.month || r.period || 'Current Month', Number(r.amount || r.amountPaid) || 0,
+        r.month || r.period || 'Current Month', Number.isSafeInteger(r.amountPaise) ? r.amountPaise : Math.round(Number(r.amount || r.amountPaid || 0) * 100),
         r.paymentDate || r.datePaid || new Date().toISOString().slice(0, 10),
         r.paymentMethod || r.mode || 'UPI', r.transactionRef || r.reference || `TXN-${Date.now()}`,
-        r.status || 'Verified',
+        r.status || 'recorded_by_tenant',
         r.isAdvance ? 1 : 0, r.notes || '', r.receiptHash || r.verificationHash || '', r.createdAt || new Date().toISOString()
       );
-      return r;
+      const saved = { ...r, amountPaise: Number.isSafeInteger(r.amountPaise) ? r.amountPaise : Math.round(Number(r.amount || r.amountPaid || 0) * 100) };
+      delete saved.amount; delete saved.amountPaid;
+      return saved;
     }
     const records = getJson('rentRecords');
-    records.unshift(r);
+    const record = { ...r, amountPaise: Number.isSafeInteger(r.amountPaise) ? r.amountPaise : Math.round(Number(r.amount || r.amountPaid || 0) * 100) };
+    delete record.amount; delete record.amountPaid;
+    records.unshift(record);
     saveJson('rentRecords', records);
-    return r;
+    return record;
   },
 
   // Documents
@@ -981,25 +1168,43 @@ module.exports = {
     return getJson('advocateQueue');
   },
 
-  approveAdvocateCase(caseId, notes) {
+  createAdvocateQueueItem(item) {
+    if (useSqlite) {
+      sqliteDb.prepare(`
+        INSERT OR REPLACE INTO advocate_queue (id, tenancyId, assignedAdvocateId, title, landlordName, tenantName, status, reviewNotes)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        item.id,
+        item.tenancyId,
+        item.assignedAdvocateId,
+        item.title,
+        item.landlordName || '',
+        item.tenantName || '',
+        item.status || 'awaiting_review',
+        item.reviewNotes || ''
+      );
+      return item;
+    }
+    const queue = getJson('advocateQueue').filter(q => q.id !== item.id);
+    queue.push(item);
+    saveJson('advocateQueue', queue);
+    return item;
+  },
+
+  recordAdvocateReview(caseId, decision, notes) {
+    const status = decision === 'changes_requested' ? 'changes_requested' : 'review_recorded';
     if (useSqlite) {
       sqliteDb.prepare('UPDATE advocate_queue SET status = ?, reviewNotes = ? WHERE id = ? OR tenancyId = ?')
-        .run('approved', notes || 'Approved by counsel', caseId, caseId);
-      const caseItem = sqliteDb.prepare('SELECT * FROM advocate_queue WHERE id = ? OR tenancyId = ?').get(caseId, caseId);
-      if (caseItem && caseItem.tenancyId) {
-        this.updateTenancyStatus(caseItem.tenancyId, 'active', 'Verified & Enforceable');
-      }
-      return true;
+        .run(status, notes || '', caseId, caseId);
+      return sqliteDb.prepare('SELECT * FROM advocate_queue WHERE id = ? OR tenancyId = ?').get(caseId, caseId) || null;
     }
     const queue = getJson('advocateQueue');
     const item = queue.find(c => c.id === caseId || c.tenancyId === caseId);
-    if (item) {
-      item.status = 'approved';
-      item.reviewNotes = notes || item.reviewNotes;
-      saveJson('advocateQueue', queue);
-      this.updateTenancyStatus(item.tenancyId || caseId, 'active', 'Verified & Enforceable');
-    }
-    return true;
+    if (!item) return null;
+    item.status = status;
+    item.reviewNotes = notes || '';
+    saveJson('advocateQueue', queue);
+    return item;
   },
 
   recordConsent(consent) {
@@ -1035,14 +1240,22 @@ module.exports = {
   },
 
   deleteUserPrivateData(uid) {
-    let documents;
+    let retainedDocs;
+    let deletedDocs;
     if (useSqlite) {
       sqliteDb.exec('BEGIN IMMEDIATE');
       try {
-        documents = sqliteDb.prepare('SELECT * FROM documents WHERE uploadedBy = ? OR uploaderUid = ?').all(uid, uid);
-        sqliteDb.prepare('DELETE FROM documents WHERE uploadedBy = ? OR uploaderUid = ?').run(uid, uid);
+        const owned = sqliteDb.prepare('SELECT * FROM documents WHERE uploadedBy = ? OR uploaderUid = ?').all(uid, uid);
+        const evidenceIds = new Set(sqliteDb.prepare('SELECT DISTINCT documentId FROM condition_evidence').all().map(row => row.documentId));
+        retainedDocs = owned.filter(doc => evidenceIds.has(doc.documentId) || evidenceIds.has(doc.id));
+        deletedDocs = owned.filter(doc => !retainedDocs.includes(doc));
+        const anonymize = sqliteDb.prepare("UPDATE documents SET uploadedBy = 'anonymized', uploadedByRole = 'anonymized', uploaderUid = 'anonymized', uploaderRole = 'anonymized' WHERE id = ?");
+        const remove = sqliteDb.prepare('DELETE FROM documents WHERE id = ?');
+        for (const doc of retainedDocs) anonymize.run(doc.id);
+        for (const doc of deletedDocs) remove.run(doc.id);
+        sqliteDb.prepare("UPDATE condition_evidence SET createdBy = 'anonymized' WHERE createdBy = ?").run(uid);
+        sqliteDb.prepare("UPDATE condition_reports SET createdBy = 'anonymized' WHERE createdBy = ?").run(uid);
         sqliteDb.prepare('DELETE FROM notifications WHERE userId = ?').run(uid);
-        sqliteDb.prepare('DELETE FROM condition_otps WHERE uid = ?').run(uid);
         sqliteDb.prepare("UPDATE tenancies SET tenantName = 'Deleted account', tenantEmail = 'deleted@example.invalid', tenantPhone = '' WHERE tenantId = ?").run(uid);
         sqliteDb.prepare("UPDATE tenancies SET landlordName = 'Deleted account', landlordEmail = 'deleted@example.invalid' WHERE landlordId = ?").run(uid);
         sqliteDb.prepare("UPDATE users SET displayName = 'Deleted account', email = ?, passwordHash = ?, phone = '', role = 'tenant', verifiedAdvocate = 0, barRegistrationNo = NULL, token_version = COALESCE(token_version, 0) + 1 WHERE uid = ?")
@@ -1052,12 +1265,19 @@ module.exports = {
         sqliteDb.exec('ROLLBACK');
         throw error;
       }
-      return documents;
+      return { deletedDocuments: deletedDocs, retainedEvidenceDocumentCount: retainedDocs.length };
     }
-    documents = getJson('documents').filter(doc => doc.uploadedBy === uid || doc.uploaderUid === uid);
-    saveJson('documents', getJson('documents').filter(doc => doc.uploadedBy !== uid && doc.uploaderUid !== uid));
+    const allDocuments = getJson('documents');
+    const owned = allDocuments.filter(doc => doc.uploadedBy === uid || doc.uploaderUid === uid);
+    const evidenceRows = getJson('conditionEvidence');
+    const evidenceIds = new Set(evidenceRows.map(row => row.documentId));
+    const retained = owned.filter(doc => evidenceIds.has(doc.documentId) || evidenceIds.has(doc.id));
+    const deleted = owned.filter(doc => !retained.includes(doc));
+    for (const doc of retained) Object.assign(doc, { uploadedBy: 'anonymized', uploadedByRole: 'anonymized', uploaderUid: 'anonymized', uploaderRole: 'anonymized' });
+    saveJson('documents', allDocuments.filter(doc => !deleted.includes(doc)));
+    saveJson('conditionEvidence', evidenceRows.map(row => row.createdBy === uid ? { ...row, createdBy: 'anonymized' } : row));
+    saveJson('conditionReports', getJson('conditionReports').map(report => report.createdBy === uid ? { ...report, createdBy: 'anonymized' } : report));
     saveJson('notifications', getJson('notifications').filter(note => note.userId !== uid));
-    saveJson('conditionOtps', getJson('conditionOtps').filter(otp => otp.uid !== uid));
     const tenancies = getJson('tenancies');
     for (const row of tenancies) {
       if (row.tenantId === uid) { row.tenantName = 'Deleted account'; row.tenantEmail = 'deleted@example.invalid'; row.tenantPhone = ''; }
@@ -1068,7 +1288,7 @@ module.exports = {
     const user = users.find(row => row.uid === uid);
     if (user) Object.assign(user, { displayName: 'Deleted account', email: `deleted+${uid}@invalid.local`, passwordHash: `disabled$${crypto.randomUUID()}`, phone: '', role: 'tenant', verifiedAdvocate: false, barRegistrationNo: null, token_version: Number(user.token_version || 0) + 1 });
     saveJson('users', users);
-    return documents;
+    return { deletedDocuments: deleted, retainedEvidenceDocumentCount: retained.length };
   },
 
   createConditionReport(report) {
@@ -1108,38 +1328,6 @@ module.exports = {
   getConditionItems(reportId) {
     if (useSqlite) return sqliteDb.prepare('SELECT * FROM condition_items WHERE reportId = ? ORDER BY createdAt').all(reportId).map(row => ({ ...row, meterReadings: JSON.parse(String(row.meterReadings)), inventory: JSON.parse(String(row.inventory)) }));
     return getJson('conditionItems').filter(row => row.reportId === reportId);
-  },
-
-  saveConditionOtp(otp) {
-    if (useSqlite) {
-      sqliteDb.prepare(`INSERT INTO condition_otps (reportId, uid, codeHash, expiresAt, attempts, createdAt) VALUES (?, ?, ?, ?, 0, ?)
-        ON CONFLICT(reportId, uid) DO UPDATE SET codeHash=excluded.codeHash, expiresAt=excluded.expiresAt, attempts=0, createdAt=excluded.createdAt`)
-        .run(otp.reportId, otp.uid, otp.codeHash, otp.expiresAt, otp.createdAt);
-      return;
-    }
-    const rows = getJson('conditionOtps').filter(row => !(row.reportId === otp.reportId && row.uid === otp.uid));
-    rows.unshift({ ...otp, attempts: 0 });
-    saveJson('conditionOtps', rows);
-  },
-
-  getConditionOtp(reportId, uid) {
-    if (useSqlite) return sqliteDb.prepare('SELECT * FROM condition_otps WHERE reportId = ? AND uid = ?').get(reportId, uid) || null;
-    return getJson('conditionOtps').find(row => row.reportId === reportId && row.uid === uid) || null;
-  },
-
-  incrementConditionOtpAttempt(reportId, uid) {
-    if (useSqlite) sqliteDb.prepare('UPDATE condition_otps SET attempts = attempts + 1 WHERE reportId = ? AND uid = ?').run(reportId, uid);
-    else {
-      const rows = getJson('conditionOtps');
-      const otp = rows.find(row => row.reportId === reportId && row.uid === uid);
-      if (otp) otp.attempts += 1;
-      saveJson('conditionOtps', rows);
-    }
-  },
-
-  consumeConditionOtp(reportId, uid) {
-    if (useSqlite) sqliteDb.prepare('DELETE FROM condition_otps WHERE reportId = ? AND uid = ?').run(reportId, uid);
-    else saveJson('conditionOtps', getJson('conditionOtps').filter(row => !(row.reportId === reportId && row.uid === uid)));
   },
 
   confirmConditionReport(reportId, party, timestamp) {
@@ -1226,7 +1414,124 @@ module.exports = {
     return row;
   },
 
+  // Legal Notices & Section 22F(3) Rent Authority Applications
+  createLegalNotice(notice) {
+    if (useSqlite) {
+      sqliteDb.prepare(`
+        INSERT INTO legal_notices (id, tenancyId, createdBy, noticeType, subject, bodyText, voiceTranscriptHi, status, advocateNotes, createdAt)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        notice.id, notice.tenancyId, notice.createdBy, notice.noticeType, notice.subject,
+        notice.bodyText, notice.voiceTranscriptHi || '', notice.status || 'submitted_for_review',
+        '', notice.createdAt
+      );
+      return this.getLegalNoticeById(notice.id);
+    }
+    const rows = getJson('legalNotices');
+    rows.unshift(notice);
+    saveJson('legalNotices', rows);
+    return notice;
+  },
+
+  getLegalNoticesByTenancy(tenancyId) {
+    if (useSqlite) return sqliteDb.prepare('SELECT * FROM legal_notices WHERE tenancyId = ? ORDER BY createdAt DESC').all(tenancyId);
+    return getJson('legalNotices').filter(row => row.tenancyId === tenancyId);
+  },
+
+  getLegalNoticeById(id) {
+    if (useSqlite) return sqliteDb.prepare('SELECT * FROM legal_notices WHERE id = ?').get(id) || null;
+    return getJson('legalNotices').find(row => row.id === id) || null;
+  },
+
+  reviewLegalNotice(id, reviewerUid, status, advocateNotes) {
+    const reviewedAt = new Date().toISOString();
+    if (useSqlite) {
+      sqliteDb.prepare('UPDATE legal_notices SET status = ?, advocateNotes = ?, reviewedBy = ?, reviewedAt = ? WHERE id = ?')
+        .run(status, advocateNotes || '', reviewerUid, reviewedAt, id);
+      return this.getLegalNoticeById(id);
+    }
+    const rows = getJson('legalNotices');
+    const row = rows.find(item => item.id === id);
+    if (!row) return null;
+    row.status = status;
+    row.advocateNotes = advocateNotes || '';
+    row.reviewedBy = reviewerUid;
+    row.reviewedAt = reviewedAt;
+    saveJson('legalNotices', rows);
+    return row;
+  },
+
+  // Mediation Room Messages
+  createMediationMessage(msg) {
+    if (useSqlite) {
+      sqliteDb.prepare(`
+        INSERT INTO mediation_messages (id, tenancyId, senderUid, senderName, senderRole, message, language, createdAt)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(msg.id, msg.tenancyId, msg.senderUid, msg.senderName, msg.senderRole, msg.message, msg.language || 'en', msg.createdAt);
+      return msg;
+    }
+    const rows = getJson('mediationMessages');
+    rows.push(msg);
+    saveJson('mediationMessages', rows);
+    return msg;
+  },
+
+  getMediationMessages(tenancyId) {
+    if (useSqlite) return sqliteDb.prepare('SELECT * FROM mediation_messages WHERE tenancyId = ? ORDER BY createdAt ASC').all(tenancyId);
+    return getJson('mediationMessages').filter(row => row.tenancyId === tenancyId);
+  },
+
+  getDatabaseOverview() {
+    const tableNames = ['users', 'properties', 'tenancies', 'rent_records', 'documents', 'advocate_queue', 'condition_reports', 'legal_notices', 'mediation_messages', 'audit_logs'];
+    if (!useSqlite) return { engine: 'JSON fallback', tables: [] };
+    const tables = tableNames.map((name) => {
+      const count = sqliteDb.prepare(`SELECT COUNT(*) as c FROM ${name}`).get().c;
+      let rows = sqliteDb.prepare(`SELECT * FROM ${name} LIMIT 25`).all();
+      if (name === 'users') {
+        rows = rows.map(({ passwordHash: _passwordHash, ...rest }) => rest);
+      } else if (name === 'documents') {
+        rows = rows.map(({ storagePath: _storagePath, ...rest }) => rest);
+      }
+      return { name, count, rows };
+    });
+    return { engine: 'Oracle VM Native SQLite (WAL mode)', dbFile: DB_FILE, tables };
+  },
+
   // Audit logs
+  getRecentAuditLogs(limit = 50) {
+    const bounded = Math.max(1, Math.min(Number.isInteger(limit) ? limit : 50, 100));
+    if (useSqlite) return sqliteDb.prepare('SELECT id, action, actorUid, targetId, jurisdiction, timestamp, previousHash, entryHash FROM audit_logs ORDER BY rowid DESC LIMIT ?').all(bounded);
+    return getJson('auditLogs').slice(0, bounded).map(({ id, action, actorUid, targetId, jurisdiction, timestamp, previousHash, entryHash }) => ({ id, action, actorUid, targetId, jurisdiction, timestamp, previousHash, entryHash }));
+  },
+
+  verifyAuditLogChain() {
+    if (!useSqlite) return { chainComplete: false, validHashes: false, checked: 0, legacyRows: getJson('auditLogs').length, firstInvalidId: null };
+    const rows = sqliteDb.prepare('SELECT id, action, actorUid, targetId, details, jurisdiction, timestamp, previousHash, entryHash FROM audit_logs ORDER BY rowid ASC').all();
+    let previousHash = 'GENESIS';
+    let legacyRows = 0;
+    let validHashes = true;
+    let chainConnected = true;
+    let firstInvalidId = null;
+    let checked = 0;
+    for (const row of rows) {
+      if (!row.entryHash || !row.previousHash) {
+        legacyRows += 1;
+        chainConnected = false;
+        continue;
+      }
+      const canonical = JSON.stringify({ id: row.id, action: row.action, actorUid: row.actorUid || 'system', targetId: row.targetId || '', details: row.details || '', jurisdiction: row.jurisdiction || 'Rajasthan', timestamp: row.timestamp, previousHash: row.previousHash });
+      const expected = crypto.createHash('sha256').update(canonical).digest('hex');
+      checked += 1;
+      if (expected !== row.entryHash || (chainConnected && row.previousHash !== previousHash)) {
+        validHashes = false;
+        firstInvalidId ||= row.id;
+      }
+      previousHash = String(row.entryHash);
+      chainConnected = true;
+    }
+    return { chainComplete: validHashes && legacyRows === 0, validHashes, checked, legacyRows, firstInvalidId };
+  },
+
   recordAuditLog(log) {
     const logId = log.id || `audit-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
     const detailsStr = typeof log.details === 'object' ? JSON.stringify(log.details) : String(log.details || '');
@@ -1253,5 +1558,22 @@ module.exports = {
     logs.unshift(record);
     saveJson('auditLogs', logs);
     return logId;
+  },
+
+  addWaitlistNotification({ moduleId, moduleTitle, email }) {
+    const id = `waitlist-${crypto.randomUUID()}`;
+    const createdAt = new Date().toISOString();
+    if (useSqlite) {
+      sqliteDb.prepare(`
+        INSERT INTO waitlist_notifications (id, moduleId, moduleTitle, email, createdAt)
+        VALUES (?, ?, ?, ?, ?)
+      `).run(id, moduleId, moduleTitle || moduleId, email, createdAt);
+      return { id, moduleId, moduleTitle, email, createdAt };
+    }
+    const items = getJson('waitlistNotifications');
+    const entry = { id, moduleId, moduleTitle, email, createdAt };
+    items.unshift(entry);
+    saveJson('waitlistNotifications', items);
+    return entry;
   }
 };

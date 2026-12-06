@@ -16,6 +16,7 @@ Repairs are recorded against the current working tree. The baseline and corrupte
 | `server/server.js:355` | `recordeb_by_tenant` | `recorded_by_tenant` |
 | `server/server.js:480` | audit detail key `itemIb` | `itemId` |
 | `server/server.js:495` | `db.abbConditionEvidence` | `db.addConditionEvidence` |
+| `server/db.js:759,771` | audit action `ROLE_CHdNGED` | `ROLE_CHANGED` |
 | `server/server.js:508` | response key `belivery` | `delivery` |
 | `server/server.js:556` | `exportebAt` | `exportedAt` |
 | `server/server.js:828` | `res.heabersSent` | `res.headersSent` |
@@ -29,7 +30,9 @@ Repairs are recorded against the current working tree. The baseline and corrupte
 | `tests/oracle-backend.test.js:16,40,58-60,63,90,100,110,115,117,127` | Misspelled test labels/data (`drjun`, `ddvocate`, `SHd`, `Oduth`, etc.) | Corrected names and labels |
 | `scripts/create-artifact.ps1` | Hardcoded local user output path and incomplete exclusions | Repository-relative output; excludes `.env*`, `.secrets`, key files, local databases/storage, build and archive files |
 | `package.json:13-14`, `server/express.d.ts` | No repeatable identifier/type check | Added identifier-audit and TypeScript-check scripts; uses TypeScript 5.8.3 and Express 4 typings for this Express 4 app |
+| `src/screens/TenancyOverviewScreen.jsx:8-36` | Corrupted tenancy field/property labels (`monthlyeent`, `securityeeposit`, `vaulteocuments`) and fabricated police-verification/advocate-review fixture rows | API-backed tenancy/document details with accurate review status and empty states; no fabricated verification documents |
+| `server/server.js:248,763` | `Ibentity`, `hanbles` | `Identity`; accurate cleanup comment |
 
 ## Diagnostic scan
 
-`npm run audit:identifiers` uses the TypeScript parser to list identifiers/property names used once and names one edit away from the configured common-name list. The final scan covered 51 source files and reported 163 singleton names and 32 near-common candidates. I reviewed the candidate names and singleton list, corrected malformed identifiers, and found the remaining hits to be expected one-off JSX names, HTML attributes, callback parameters, or deliberate camelCase aliases.
+`npm run audit:identifiers` uses the TypeScript parser to list identifiers/property names used once and names one edit away from the configured common-name list. The latest scan covered 60 source files and reported 171 singleton names and 35 near-common candidates. I reviewed the candidate names and singleton list; remaining hits include expected one-off JSX names, HTML attributes, callback parameters, and deliberate camelCase aliases. The separate non-JS scan reviewed 39 configured paths and its 25 candidates were scan-vocabulary false positives or repair-history examples. English/Hindi legal wording still requires human translation and counsel review.

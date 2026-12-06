@@ -18,6 +18,7 @@ import { MOCK_DATA } from '../data/mockData.js';
 import { tenancyService } from './tenancyService.js';
 import { auditService } from './auditService.js';
 import { notificationService } from './notificationService.js';
+import { apiRequest } from './apiClient.js';
 
 const LOCAL_STORAGE_QUEUE = 'nyaayos_advocate_queue';
 const LOCAL_STORAGE_APPLICANTS = 'nyaayos_advocate_applicants';
@@ -172,24 +173,15 @@ export const advocateService = {
     }
 
     if (typeof window !== 'undefined') {
-      try {
-        const res = await fetch('/api/advocateQueue');
-        if (res.ok) {
-          const list = await res.json();
-          if (Array.isArray(list) && list.length > 0) return list;
-        }
-      } catch (err) {
-        // Fallback
-      }
+      const list = await apiRequest('/api/advocateQueue');
+      if (!Array.isArray(list)) throw new Error('The advocate API returned an invalid queue.');
+      return list;
     }
 
     return this._getQueue();
   },
 
-  /**
-   * Advocate formally approves tenancy draft.
-   * Updates the actual tenancy ID dynamically, never using a hardcoded ID.
-   */
+  /** Records an assigned advocate review through the authenticated API. */
   async approveCase(tenancyId, advocateDetails, notes) {
     if (!tenancyId) {
       throw new Error('[Validation Error] Tenancy ID is required to execute approval.');

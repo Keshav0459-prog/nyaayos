@@ -1,4 +1,4 @@
-# Rajasthan Schedule-D and Section 22-F guide (draft)
+# Rajasthan Schedule-D and Section 22-F information
 
 **For product discussion only; not legal advice, a filing, registration, or certificate. Obtain review from an enrolled Rajasthan advocate before relying on it.**
 
@@ -12,7 +12,7 @@ The Schedule D form asks for landlord and property-manager details; tenant conta
 
 Section 22-F states a default ceiling of one month's rent for security unless the agreement provides otherwise. It describes refund within one month after the tenant vacates, after deduction of tenant liabilities. If the deposit is not refunded, the section provides for an application to the Rent Authority. The precise application of the Act and contractual terms depends on facts and current law; have counsel review them.
 
-NyaayOS deposit reminders and ledgers are demonstrations. They do not hold money, establish a liability, determine the legal deadline, or apply to the Rent Authority.
+The deposit clock is an informational reminder only. It does not hold or transfer money, decide whether a tenant owes an amount, or submit a matter to the Rent Authority. Any deduction must be supported by the tenant's actual dues. This wording and the reminder calculation require counsel confirmation before launch.
 
 ## Official text
 

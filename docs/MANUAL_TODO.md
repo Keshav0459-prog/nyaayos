@@ -13,19 +13,20 @@
 ## Security / product work still open
 
 - Review/rotate credentials and private keys securely. `.env`, `.secrets`, and key files were not opened. The old zip archives were not inspected. Treat their contents as unknown until independently scanned and reviewed.
-- Install/run Gitleaks on the working tree and inspect archives with redacted output before the first push. The Gitleaks CLI is not installed in this environment; CI has a Gitleaks action.
+- Run Gitleaks over the staged files before the next local commit. The CLI is not installed in this environment; CI has a Gitleaks action. Keep the output path-only.
 - Configure email verification and password reset delivery with a provider. Add hashed one-use, expiring tokens, resend throttling, and tests before enabling those flows. No email provider is configured here.
-- Review consent language and retention choices with counsel; add withdrawal UI. Signup/upload consent, consent ledger API, account export/delete API, condition-report API, and demo deposit API exist, but their full UI and retention schedule are not complete.
-- Configure a real OTP provider before production. The current development-only response exposes a Demo code; never log it or enable it in production.
-- Finish the move-in/move-out report UI and browser tests. The API locks after both parties confirm and retains create-only evidence references.
-- Finish deposit-clock UI and scheduled reminders; its 30-day date is a Demo reminder, not a statutory deadline. Create a real advocate submission portal that accepts advocate proposals only.
+- Review consent language and retention choices with counsel; add withdrawal UI. Consent ledger, account export/delete, condition-report, and deposit APIs exist; condition/deposit screens currently run only in the development app, and the retention schedule is incomplete.
+- Select and configure email/SMS providers for account verification and recovery. Condition-report agreement currently uses authenticated in-app confirmation; it does not provide OTP identity proof.
+- Keep production registration disabled until all launch gates, counsel-approved policy version, and grievance contact are supplied.
+- Add browser tests for the move-in/move-out report UI. The API locks after both parties confirm and stores consented, mutually scoped evidence references.
+- Add scheduled deposit reminders; the current calendar-month date is informational and is not a legally approved statutory deadline. Create a real advocate submission portal that accepts advocate proposals only.
 - Finish the retention job, review account-delete/shared-record retention with counsel, and lawyer-review the English/Hindi legal drafts; provide a real grievance contact.
 - Complete self-service screens for condition reports, deposit clocks, consent withdrawal, data export, and account deletion; current endpoints are not yet a complete user workflow.
 - Confirm/report the submission-vs-report mismatch against actual delivery requirements, and reconcile every feature claim with the security report before submission.
 - Add full role/tenancy authorization-matrix tests and browser E2E (register, login, tenancy, upload, deposit, logout) when a supported browser runner is available.
-- Keep payment processing, escrow, government/identity checks, legal advice, email/SMS/WhatsApp, and OAuth marked Demo/unavailable until providers, legal roles, and verification flows are implemented.
+- Keep payment processing, escrow, government/identity checks, legal advice, email/SMS/WhatsApp, and OAuth unavailable until providers, legal roles, and verification flows are implemented.
 - Select and configure a preview host before adding deploy-to-preview credentials. No preview deploy is configured.
 
 ## Git / first push
 
-- Git is initialized with a path-only candidate inventory at `PRECOMMIT_FILES.txt`. No files are staged or committed. Review that inventory and the ignored-path rules; perform a redacted secret scan and inspect archive contents before any commit/push.
+- Git has the earlier local baseline/snapshot/repair history; current follow-up changes are partly staged and uncommitted. No remote is configured and nothing was pushed. Run Gitleaks against staged changes before the next local commit; inspect archives separately before any push.

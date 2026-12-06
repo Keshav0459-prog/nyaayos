@@ -18,46 +18,6 @@ import {
 } from '../lib/firebase.js';
 import { auditService } from './auditService.js';
 
-const DEMO_USERS = {
-  'arjun.sharma@example.com': {
-    uid: 'demo-tenant-arjun',
-    displayName: 'Arjun Sharma',
-    email: 'arjun.sharma@example.com',
-    role: 'tenant',
-    verifiedAdvocate: false,
-    jurisdiction: 'Rajasthan',
-    isDemo: false
-  },
-  'rcmehta@example.com': {
-    uid: 'demo-landlord-mehta',
-    displayName: 'Ramesh Chandra Mehta',
-    email: 'rcmehta@example.com',
-    role: 'landlord',
-    verifiedAdvocate: false,
-    jurisdiction: 'Rajasthan',
-    isDemo: false
-  },
-  'adv.rajeshwar@example.com': {
-    uid: 'demo-advocate-rajeshwar',
-    displayName: 'Adv. Rajeshwar Singh',
-    email: 'adv.rajeshwar@example.com',
-    role: 'advocate',
-    verifiedAdvocate: true,
-    barRegistrationNo: 'R/1429/2012 (Jaipur)',
-    jurisdiction: 'Rajasthan',
-    isDemo: false
-  },
-  'admin@nyaayos.in': {
-    uid: 'admin-registrar-rj',
-    displayName: 'State Tenancy Registrar',
-    email: 'admin@nyaayos.in',
-    role: 'admin',
-    verifiedAdvocate: false,
-    jurisdiction: 'Rajasthan',
-    isDemo: false
-  }
-};
-
 export const authService = {
   /**
    * Registration creates a tenant account. Agent access requires a separate review.
@@ -208,57 +168,7 @@ export const authService = {
       return data.profile;
     }
 
-    const normalizedEmail = (email || '').toLowerCase().trim();
-    const demoMatch = DEMO_USERS[normalizedEmail];
-    if (demoMatch) {
-      const profile = { ...demoMatch };
-      if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
-        try {
-          transientStorage.setItem('nyaayos_user_profile', JSON.stringify(profile));
-        } catch { /* Best-effort demo operation; the caller handles the failure. */ }
-      }
-      return profile;
-    }
-
-    const genericProfile = {
-      uid: 'user_' + Date.now(),
-      displayName: email.split('@')[0] || 'User',
-      email,
-      role: email.includes('landlord') ? 'landlord' : (email.includes('advocate') ? 'advocate' : 'tenant'),
-      verifiedAdvocate: email.includes('advocate'),
-      jurisdiction: 'Rajasthan'
-    };
-    if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
-      try {
-        transientStorage.setItem('nyaayos_user_profile', JSON.stringify(genericProfile));
-      } catch { /* Best-effort demo operation; the caller handles the failure. */ }
-    }
-    return genericProfile;
-  },
-
-  /**
-   * One-Click Role Sign In (Instant Role Access for Evaluators/Pilot Users)
-   */
-  async loginAsRole(role) {
-    if (isProduction) throw new Error('Demo role access is disabled in production.');
-    if (role === 'admin') throw new Error('Administrator access is not available in the demo.');
-    const roleMap = {
-      tenant: DEMO_USERS['arjun.sharma@example.com'],
-      landlord: DEMO_USERS['rcmehta@example.com'],
-      advocate: {
-        ...DEMO_USERS['adv.rajeshwar@example.com'],
-        verifiedAdvocate: true
-      },
-      admin: DEMO_USERS['admin@nyaayos.in']
-    };
-
-    const profile = roleMap[role] || roleMap.tenant;
-    if (typeof window !== 'undefined' || typeof transientStorage !== 'undefined') {
-      try {
-        transientStorage.setItem('nyaayos_user_profile', JSON.stringify(profile));
-      } catch { /* Best-effort demo operation; the caller handles the failure. */ }
-    }
-    return profile;
+    throw new Error('Authentication API is unavailable in this environment.');
   },
 
   /**

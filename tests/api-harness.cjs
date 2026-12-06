@@ -2,6 +2,8 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const fixturePassword = crypto.randomBytes(24).toString('base64url');
+const incorrectPassword = crypto.randomBytes(24).toString('base64url');
 const dataDir = process.env.NYAAYOS_TEST_DATA_DIR;
 if (!dataDir) throw new Error('Test data directory is required.');
 process.env.SESSION_SECRET = crypto.randomBytes(48).toString('base64url');
@@ -32,11 +34,19 @@ function request(body = {}, user = null) {
 }
 
   const badRoleResponse = response();
-  route('/api/auth/register', 'post')(request({ name: 'Test', email: 'bad@example.test', password: 'a-long-enough-password', role: 'admin', consentAccepted: true }), badRoleResponse);
+  route('/api/auth/register', 'post')(request({ name: 'Test', email: 'bad@example.test', password: fixturePassword, role: 'admin', consentAccepted: true }), badRoleResponse);
   assert.equal(badRoleResponse.statusCode, 400);
 
   const registerResponse = response();
-  route('/api/auth/register', 'post')(request({ name: 'Example Tenant', email: 'tenant@example.test', password: 'a-long-enough-password', role: 'landlord', consentAccepted: true }), registerResponse);
+  const hadNodeEnv = Object.hasOwn(process.env, 'NODE_ENV');
+  const previousNodeEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  const closedRegistration = response();
+  route('/api/auth/register', 'post')(request({ name: 'Closed', email: 'closed@example.test', password: fixturePassword, consentAccepted: true }), closedRegistration);
+  assert.equal(closedRegistration.statusCode, 503);
+  if (hadNodeEnv) process.env.NODE_ENV = previousNodeEnv;
+  else delete process.env.NODE_ENV;
+  route('/api/auth/register', 'post')(request({ name: 'Example Tenant', email: 'tenant@example.test', password: fixturePassword, role: 'landlord', consentAccepted: true }), registerResponse);
   assert.equal(registerResponse.statusCode, 201);
   assert.equal(registerResponse.body.profile.role, 'tenant');
   assert.equal(registerResponse.body.profile.agentStatus, 'pending');
@@ -62,16 +72,26 @@ function request(body = {}, user = null) {
   assert.equal(anonymousResponse.statusCode, 401);
 
   const wrongUserResponse = response();
-  route('/api/rentRecords', 'post')(request({ tenancyId: 'tenancy-demo-402', amount: 18500 }, { uid: registerResponse.body.profile.uid, role: 'tenant' }), wrongUserResponse);
+  route('/api/rentRecords', 'post')(request({ tenancyId: 'tenancy-demo-402', amountPaise: 1850000, consentAccepted: true }, { uid: registerResponse.body.profile.uid, role: 'tenant' }), wrongUserResponse);
   assert.equal(wrongUserResponse.statusCode, 403);
   const validRentResponse = response();
-  route('/api/rentRecords', 'post')(request({ tenancyId: 'tenancy-demo-402', amountPaid: 18500, month: 'January 2025', paymentDate: '2025-01-01', paymentMethod: 'UPI' }, { uid: 'demo-tenant-arjun', role: 'tenant' }), validRentResponse);
+  route('/api/rentRecords', 'post')(request({ tenancyId: 'tenancy-demo-402', amountPaise: 1850000, month: 'January 2025', paymentDate: '2025-01-01', paymentMethod: 'UPI', consentAccepted: true }, { uid: 'demo-tenant-arjun', role: 'tenant' }), validRentResponse);
   assert.equal(validRentResponse.statusCode, 200);
-  assert.equal(validRentResponse.body.record.amount, 18500);
+  assert.equal(validRentResponse.body.record.amountPaise, 1850000);
+  assert.equal(validRentResponse.body.record.amount, undefined);
 
   const listResponse = response();
   route('/api/tenancies', 'get')(request({}, { uid: registerResponse.body.profile.uid, role: 'tenant' }), listResponse);
   assert.deepEqual(listResponse.body, []);
+  const db = require('../server/db');
+  db.createTenancy({ id: 'test-unassigned-tenancy', city: 'Jaipur', status: 'awaiting_review', propertyAddress: 'private address', tenantEmail: 'private@example.test', assignedAdvocateId: null });
+  const advocateList = response();
+  route('/api/tenancies', 'get')(request({}, { uid: 'demo-advocate-rajeshwar', role: 'advocate', verifiedAdvocate: true }), advocateList);
+  const unassigned = advocateList.body.find(item => item.id === 'test-unassigned-tenancy');
+  assert.deepEqual(Object.keys(unassigned).sort(), ['city', 'id', 'status', 'tenancyId', 'type']);
+  assert.equal(unassigned.type, 'tenancy');
+  const assigned = advocateList.body.find(item => item.id === 'tenancy-demo-402');
+  assert.equal(assigned.propertyAddress.startsWith('Flat 402'), true);
 
   const upload = route('/api/documents', 'post');
   const uploadBody = { tenancyId: 'tenancy-demo-402', name: 'Test evidence', mimeType: 'application/pdf', accessScope: 'mutual', fileBase64: Buffer.from('%PDF-1.4\nexample').toString('base64'), consentAccepted: true };
@@ -96,6 +116,10 @@ function request(body = {}, user = null) {
   assert.equal(validUploadResponse.statusCode, 200);
   assert.match(validUploadResponse.body.document.sha256Hash, /^[a-f0-9]{64}$/);
   assert.equal(validUploadResponse.body.document.binaryVerified, 1);
+  const downloadLinkResponse = response();
+  route('/api/getSecureDocumentDownloadUrl', 'post')(request({ documentId: validUploadResponse.body.document.documentId }, { uid: 'demo-tenant-arjun', role: 'tenant' }), downloadLinkResponse);
+  assert.equal(downloadLinkResponse.body.success, true);
+  assert.equal(downloadLinkResponse.body.expiresAt, undefined);
   const jpegWithExif = Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0x00, 0x06, 0x47, 0x50, 0x53, 0x21, 0xff, 0xda, 0x00, 0x02, 0xff, 0xd9]);
   const jpegResponse = response();
   upload(request({ ...uploadBody, name: 'JPEG evidence', mimeType: 'image/jpeg', fileBase64: jpegWithExif.toString('base64') }, { uid: 'demo-tenant-arjun', role: 'tenant' }), jpegResponse);
@@ -109,28 +133,35 @@ function request(body = {}, user = null) {
   if (reportResponse.statusCode !== 201) process.stderr.write(String(reportResponse.body?.error || 'report rejected'));
   assert.equal(reportResponse.statusCode, 201);
   const reportId = reportResponse.body.report.id;
+  const evidenceRequest = request({ documentId: validUploadResponse.body.document.documentId }, { uid: 'demo-tenant-arjun', role: 'tenant' });
+  evidenceRequest.params = { reportId };
+  const missingShareConsent = response();
+  route('/api/condition-reports/:reportId/evidence', 'post')(evidenceRequest, missingShareConsent);
+  assert.equal(missingShareConsent.statusCode, 400);
+  const sharedEvidence = response();
+  const shareRequest = request({ documentId: validUploadResponse.body.document.documentId, consentAccepted: true }, { uid: 'demo-tenant-arjun', role: 'tenant' });
+  shareRequest.params = { reportId };
+  route('/api/condition-reports/:reportId/evidence', 'post')(shareRequest, sharedEvidence);
+  assert.equal(sharedEvidence.statusCode, 201);
+  const reportListRequest = request({}, { uid: 'demo-tenant-arjun', role: 'tenant' });
+  reportListRequest.query = { tenancyId: 'tenancy-demo-402' };
+  const reportListResponse = response();
+  route('/api/condition-reports', 'get')(reportListRequest, reportListResponse);
+  assert.equal(reportListResponse.body.demo, undefined);
+  assert.equal(reportListResponse.body.reports.some(item => item.id === reportId), true);
   const itemRequest = request({ room: 'Kitchen', notes: 'Demo condition', meterReadings: { water: '10' }, inventory: ['One fan'] }, { uid: 'demo-tenant-arjun', role: 'tenant' });
   itemRequest.params = { reportId };
   const itemResponse = response();
   route('/api/condition-reports/:reportId/items', 'post')(itemRequest, itemResponse);
   assert.equal(itemResponse.statusCode, 201);
 
-  const otpRoute = route('/api/condition-reports/:reportId/otp', 'post');
   const confirmRoute = route('/api/condition-reports/:reportId/confirm', 'post');
-  const tenantOtpRequest = request({}, { uid: 'demo-tenant-arjun', role: 'tenant' });
-  tenantOtpRequest.params = { reportId };
-  const tenantOtpResponse = response();
-  otpRoute(tenantOtpRequest, tenantOtpResponse);
-  const tenantConfirmRequest = request({ code: tenantOtpResponse.body.demoCode }, { uid: 'demo-tenant-arjun', role: 'tenant' });
+  const tenantConfirmRequest = request({ confirmed: true }, { uid: 'demo-tenant-arjun', role: 'tenant' });
   tenantConfirmRequest.params = { reportId };
   const tenantConfirmResponse = response();
   confirmRoute(tenantConfirmRequest, tenantConfirmResponse);
   assert.equal(tenantConfirmResponse.body.locked, false);
-  const landlordOtpRequest = request({}, { uid: 'demo-landlord-mehta', role: 'landlord' });
-  landlordOtpRequest.params = { reportId };
-  const landlordOtpResponse = response();
-  otpRoute(landlordOtpRequest, landlordOtpResponse);
-  const landlordConfirmRequest = request({ code: landlordOtpResponse.body.demoCode }, { uid: 'demo-landlord-mehta', role: 'landlord' });
+  const landlordConfirmRequest = request({ confirmed: true }, { uid: 'demo-landlord-mehta', role: 'landlord' });
   landlordConfirmRequest.params = { reportId };
   const landlordConfirmResponse = response();
   confirmRoute(landlordConfirmRequest, landlordConfirmResponse);
@@ -171,11 +202,11 @@ assert.equal(sameOriginPassed, true);
 const loginHandler = route('/api/auth/login', 'post');
 for (let attempt = 0; attempt < 5; attempt += 1) {
   const failedLogin = response();
-  loginHandler(request({ email: 'locked@example.test', password: 'incorrect-password' }), failedLogin);
+  loginHandler(request({ email: 'locked@example.test', password: incorrectPassword }), failedLogin);
   assert.equal(failedLogin.statusCode, 401);
 }
 const lockedLogin = response();
-loginHandler(request({ email: 'locked@example.test', password: 'incorrect-password' }), lockedLogin);
+  loginHandler(request({ email: 'locked@example.test', password: incorrectPassword }), lockedLogin);
 assert.equal(lockedLogin.statusCode, 429);
 
 const logoutRequest = request();
@@ -189,12 +220,21 @@ assert.equal(revokedResponse.statusCode, 401);
 
   const exportResponse = response();
   const withdrawResponse = response();
-  route('/api/me/consents/withdraw', 'post')(request({ purpose: 'account-demo' }, { uid: registerResponse.body.profile.uid, role: 'tenant' }), withdrawResponse);
+  route('/api/me/consents/withdraw', 'post')(request({ purpose: 'account' }, { uid: registerResponse.body.profile.uid, role: 'tenant' }), withdrawResponse);
   assert.equal(withdrawResponse.body.withdrawn, true);
   route('/api/me/export', 'get')(request({}, { uid: registerResponse.body.profile.uid, role: 'tenant' }), exportResponse);
   assert.equal(exportResponse.body.profile.uid, registerResponse.body.profile.uid);
   assert.ok(Array.isArray(exportResponse.body.consents));
+  const deletionReportId = 'test-deletion-report';
+  db.createConditionReport({ id: deletionReportId, tenancyId: 'tenancy-demo-402', reportType: 'move_in', createdBy: registerResponse.body.profile.uid, createdAt: new Date().toISOString() });
+  db.createDocument({ id: 'test-retained-evidence', documentId: 'test-retained-evidence', tenancyId: 'tenancy-demo-402', name: 'evidence', uploadedBy: registerResponse.body.profile.uid, uploaderUid: registerResponse.body.profile.uid, uploadedByRole: 'tenant', uploaderRole: 'tenant', storagePath: null });
+  db.addConditionEvidence({ id: 'test-evidence-reference', reportId: deletionReportId, documentId: 'test-retained-evidence', fileHash: 'test-hash', serverTimestamp: new Date().toISOString(), createdBy: registerResponse.body.profile.uid });
   const deleteResponse = response();
-  route('/api/me/delete', 'post')(request({ password: 'a-long-enough-password', confirmation: 'DELETE' }, { uid: registerResponse.body.profile.uid, role: 'tenant' }), deleteResponse);
+  route('/api/me/delete', 'post')(request({ password: fixturePassword, confirmation: 'DELETE' }, { uid: registerResponse.body.profile.uid, role: 'tenant' }), deleteResponse);
   assert.equal(deleteResponse.body.success, true);
-  assert.equal(require('../server/db').getUserById(registerResponse.body.profile.uid).displayName, 'Deleted account');
+  const retainedEvidenceDocument = db.getDocumentById('test-retained-evidence');
+  assert.equal(retainedEvidenceDocument.uploadedBy, 'anonymized');
+  assert.equal(deleteResponse.body.retainedEvidenceDocumentCount, 1);
+  assert.equal(db.getConditionEvidence(deletionReportId).find(item => item.id === 'test-evidence-reference').createdBy, 'anonymized');
+  assert.equal(db.getConditionReportById(deletionReportId).createdBy, 'anonymized');
+  assert.equal(db.getUserById(registerResponse.body.profile.uid).displayName, 'Deleted account');

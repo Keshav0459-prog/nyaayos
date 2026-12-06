@@ -17,6 +17,7 @@ import {
 import { MOCK_DATA } from '../data/mockData.js';
 import { auditService } from './auditService.js';
 import { notificationService } from './notificationService.js';
+import { apiRequest } from './apiClient.js';
 
 const LOCAL_STORAGE_KEY = 'nyaayos_tenancies';
 
@@ -84,9 +85,10 @@ export const tenancyService = {
       city: payload.city || 'Jaipur',
       state: 'Rajasthan',
       term: payload.term || '11 Months Residential',
-      monthlyRent: Number(payload.monthlyRent) || 0,
-      securityDeposit: Number(payload.securityDeposit) || 0,
-      depositMonths: Number(payload.depositMonths) || 2,
+      monthlyRentPaise: Number.isSafeInteger(payload.monthlyRentPaise) ? payload.monthlyRentPaise : Math.round((Number(payload.monthlyRent) || 0) * 100),
+      securityDepositPaise: Number.isSafeInteger(payload.securityDepositPaise) ? payload.securityDepositPaise : Math.round((Number(payload.securityDeposit) || 0) * 100),
+      maintenanceChargesPaise: Number.isSafeInteger(payload.maintenanceChargesPaise) ? payload.maintenanceChargesPaise : Math.round((Number(payload.maintenanceCharges) || 0) * 100),
+      depositMonths: Number(payload.depositMonths) || 1,
       tenancyPeriodMonths: Number(payload.tenancyPeriodMonths) || 11,
       status: 'awaiting_review',
       agreementStatus: 'Draft Pending Review',
@@ -106,6 +108,31 @@ export const tenancyService = {
       createdAt: new Date().toISOString()
     };
 
+    if (typeof window !== 'undefined') {
+      const result = await apiRequest('/api/tenancies', {
+        method: 'POST',
+        body: JSON.stringify({
+          propertyId: payload.propertyId,
+          landlordId,
+          propertyName: tenancyRecord.propertyName,
+          propertyAddress: tenancyRecord.address,
+          city: tenancyRecord.city,
+          tenantName: tenancyRecord.tenant?.name,
+          tenantEmail: tenancyRecord.tenant?.email,
+          tenantPhone: tenancyRecord.tenant?.phone,
+          landlordName: tenancyRecord.landlord?.name,
+          landlordEmail: tenancyRecord.landlord?.email,
+          monthlyRentPaise: tenancyRecord.monthlyRentPaise,
+          securityDepositPaise: tenancyRecord.securityDepositPaise,
+          maintenanceChargesPaise: tenancyRecord.maintenanceChargesPaise,
+          depositMonths: tenancyRecord.depositMonths,
+          tenancyPeriodMonths: tenancyRecord.tenancyPeriodMonths
+        })
+      });
+      if (!result.tenancy) throw new Error('The tenancy API returned no saved tenancy.');
+      return result.tenancy;
+    }
+
     if (isFirebaseConfigured && db) {
       try {
         const ref = await addDoc(collection(db, 'tenancies'), {
@@ -116,24 +143,6 @@ export const tenancyService = {
         tenancyRecord.tenancyId = ref.id;
       } catch (err) {
         console.warn('A background operation failed.');
-        tenancyRecord.id = 'tenancy-' + Date.now();
-        tenancyRecord.tenancyId = tenancyRecord.id;
-      }
-    } else if (typeof window !== 'undefined') {
-      try {
-        const res = await fetch('/api/tenancies', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(tenancyRecord)
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.tenancy) {
-            tenancyRecord.id = data.tenancy.id;
-            tenancyRecord.tenancyId = data.tenancy.id;
-          }
-        }
-      } catch (err) {
         tenancyRecord.id = 'tenancy-' + Date.now();
         tenancyRecord.tenancyId = tenancyRecord.id;
       }
@@ -153,7 +162,7 @@ export const tenancyService = {
       targetId: tenancyRecord.id,
       details: {
         propertyName: tenancyRecord.propertyName,
-        monthlyRent: tenancyRecord.monthlyRent,
+        monthlyRentPaise: tenancyRecord.monthlyRentPaise,
         jurisdiction: 'Rajasthan'
       }
     });
@@ -183,15 +192,9 @@ export const tenancyService = {
     }
 
     if (typeof window !== 'undefined') {
-      try {
-        const res = await fetch(`/api/tenancies?userId=${encodeURIComponent(userId || '')}&role=${encodeURIComponent(role || '')}`);
-        if (res.ok) {
-          const list = await res.json();
-          if (Array.isArray(list) && list.length > 0) return list;
-        }
-      } catch (err) {
-        // Fallback to local
-      }
+      const list = await apiRequest('/api/tenancies');
+      if (!Array.isArray(list)) throw new Error('The tenancy API returned an invalid list.');
+      return list;
     }
 
     return this._getLocalTenancies();
@@ -216,14 +219,11 @@ export const tenancyService = {
     };
 
     if (typeof window !== 'undefined') {
-      const response = await fetch('/api/advocateQueue/approve', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ caseId: tenancyId, advocateNotes: advocateDetails.notes })
-        });
-      if (!response.ok) throw new Error('The server could not record this advocate review.');
-      const result = await response.json();
-      return { success: true, tenancyId, status: 'review_recorded', agreementStatus: 'Advocate review recorded', ...result };
+      const result = await apiRequest('/api/advocateQueue/review', {
+        method: 'POST',
+        body: JSON.stringify({ caseId: tenancyId, decision: 'reviewed', advocateNotes: advocateDetails.notes || '' })
+      });
+      return { success: true, tenancyId, status: result.status, agreementStatus: 'Review action recorded', ...result };
     }
 
     const local = this._getLocalTenancies();

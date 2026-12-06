@@ -47,17 +47,17 @@ test('3. Oracle DB Tenancies & advocate Review Lifecycle', () => {
     tenantId: 'tenant-1',
     propertyName: 'C-Scheme Residency',
     city: 'Jaipur',
-    monthlyRent: 22000,
-    securityDeposit: 44000,
+    monthlyRentPaise: 2200000,
+    securityDepositPaise: 4400000,
     status: 'awaiting_review'
   });
 
   assert.ok(tenancy);
-  assert.equal(tenancy.monthlyRent, 22000);
+  assert.equal(tenancy.monthlyRentPaise, 2200000);
 
-  const updated = db.updateTenancyStatus(tenancyId, 'active', 'Verified & Enforceable');
-  assert.equal(updated.status, 'active');
-  assert.equal(updated.agreementStatus, 'Verified & Enforceable');
+  const updated = db.updateTenancyStatus(tenancyId, 'review_recorded', 'Review recorded by advocate');
+  assert.equal(updated.status, 'review_recorded');
+  assert.equal(updated.agreementStatus, 'Review recorded by advocate');
 });
 
 test('4. Oracle DB Rent Record & SHA-256 Receipts', () => {
@@ -68,14 +68,15 @@ test('4. Oracle DB Rent Record & SHA-256 Receipts', () => {
     tenantId: 'demo-tenant-arjun',
     landlordId: 'demo-landlord-mehta',
     month: 'February 2025',
-    amount: 18500,
+    amountPaise: 1850000,
     paymentMethod: 'UPI',
     transactionRef: 'UPI/TEST/123456',
     receiptHash: 'test-hash-sha256'
   });
 
   assert.ok(record);
-  assert.equal(record.amount, 18500);
+  assert.equal(record.amountPaise, 1850000);
+  assert.equal(record.amount, undefined);
 
   const list = db.getRentRecords('tenancy-demo-402');
   assert.ok(list.some(r => r.id === recordId));

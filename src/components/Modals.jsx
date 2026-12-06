@@ -1,29 +1,30 @@
 import React, { useState, useRef } from 'react';
-import { X, Upload, CheckCircle2, AlertTriangle, FileText, Download, Check, Loader2, Eye } from 'lucide-react';
+import { X, Upload, CheckCircle2, FileText, Download, Loader2, Eye } from 'lucide-react';
 import { documentService } from '../services/documentService';
 
 export function RecordPaymentModal({ isOpen, onClose, onSave }) {
-  const [period, setPeriod] = useState('January 2025');
-  const [amount, setAmount] = useState('28500');
-  const [date, setDate] = useState('2025-01-05');
+  const [period, setPeriod] = useState(() => new Date().toISOString().slice(0, 7));
+  const [amount, setAmount] = useState('');
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [mode, setMode] = useState('UPI');
   const [refId, setRefId] = useState('');
-  const [selectedFileName, setSelectedFileName] = useState('');
+  const [consentAccepted, setConsentAccepted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    onSave({
-      period,
-      amountPaid: Number(amount),
-      datePaid: date,
-      mode,
-      reference: refId || ('UPI' + Math.floor(1000000000 + Math.random() * 9000000000)),
-      status: 'Recorded by Tenant',
-      receiptFile: selectedFileName || `Receipt_${period.replace(' ', '_')}.pdf`
-    });
-    onClose();
+    setSaving(true);
+    setError('');
+    try {
+      await onSave({ period, amountPaid: Number(amount), datePaid: date, mode, reference: refId, consentAccepted });
+      setConsentAccepted(false);
+      onClose();
+    } catch (reason) {
+      setError(reason.message || 'The rent entry could not be saved.');
+    } finally { setSaving(false); }
   };
 
   return (
@@ -39,16 +40,13 @@ export function RecordPaymentModal({ isOpen, onClose, onSave }) {
         <form onSubmit={handleSubmit} className="space-y-3">
           <div>
             <label className="block font-bold text-text-primary mb-1">Billing Period</label>
-            <select
+            <input
+              type="month"
               value={period}
               onChange={(e) => setPeriod(e.target.value)}
+              required
               className="w-full px-3 py-2 rounded-lg border border-surface-border bg-surface-subtle focus:bg-surface focus:ring-1 focus:ring-brand-primary focus:outline-none"
-            >
-              <option>January 2025</option>
-              <option>December 2024</option>
-              <option>November 2024</option>
-              <option>October 2024</option>
-            </select>
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -56,6 +54,8 @@ export function RecordPaymentModal({ isOpen, onClose, onSave }) {
               <label className="block font-bold text-text-primary mb-1">Amount Paid (₹)</label>
               <input
                 type="number"
+                min="0.01"
+                step="0.01"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 required
@@ -100,22 +100,12 @@ export function RecordPaymentModal({ isOpen, onClose, onSave }) {
             </div>
           </div>
 
-          <div>
-            <label className="block font-bold text-text-primary mb-1">Receipt Attachment (PDF/JPG)</label>
-            <input
-              type="file"
-              onChange={(e) => {
-                if (e.target.files && e.target.files[0]) {
-                  setSelectedFileName(e.target.files[0].name);
-                }
-              }}
-              className="w-full text-xs text-text-secondary file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-xs file:bg-surface-subtle file:text-brand-primary hover:file:bg-brand-light cursor-pointer"
-            />
+          <div className="p-2.5 bg-surface-subtle rounded-lg text-[11px] text-text-secondary leading-relaxed">
+            <strong>Self-reported entry:</strong> This record is shared with the other tenancy party and does not verify or transfer payments. Receipt uploads are handled through Document Vault.
           </div>
 
-          <div className="p-2.5 bg-surface-subtle rounded-lg text-[11px] text-text-secondary leading-relaxed">
-            <strong>Non-Escrow Notice:</strong> This entry is self-reported for mutual tenancy record-keeping. NyaayOS does not process or hold payments.
-          </div>
+          <label className="flex items-start gap-2 text-[11px] text-text-secondary"><input type="checkbox" checked={consentAccepted} onChange={e => setConsentAccepted(e.target.checked)} /><span>I consent to share this rent entry with the other tenancy party and store that consent in the record.</span></label>
+          {error && <p role="alert" className="rounded border border-red-200 bg-red-50 p-2 text-red-800">{error}</p>}
 
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-surface-border">
             <button
@@ -127,9 +117,10 @@ export function RecordPaymentModal({ isOpen, onClose, onSave }) {
             </button>
             <button
               type="submit"
-              className="px-5 py-2 bg-brand-primary text-white rounded-lg font-semibold hover:bg-brand-dark shadow-xs"
+              disabled={saving || !consentAccepted}
+              className="px-5 py-2 bg-brand-primary text-white rounded-lg font-semibold hover:bg-brand-dark shadow-xs disabled:opacity-50"
             >
-              Record Payment
+              {saving ? 'Saving…' : 'Record entry'}
             </button>
           </div>
         </form>
@@ -214,7 +205,7 @@ export function UploadDocModal({ isOpen, onClose, onUpload }) {
           </div>
 
           <div>
-            <label className="block font-bold text-text-primary mb-1">Helect File</label>
+            <label className="block font-bold text-text-primary mb-1">Select File</label>
             <input
               type="file"
               ref={fileInputRef}
@@ -243,11 +234,11 @@ export function UploadDocModal({ isOpen, onClose, onUpload }) {
 
           <label className="flex items-start gap-2 text-[11px] text-text-secondary leading-relaxed">
             <input type="checkbox" checked={uploadConsent} onChange={(e) => setUploadConsent(e.target.checked)} required className="mt-0.5" />
-            <span>n consent to storing this file for this demo tenancy. Do not upload sensitive identity or financial documents. <a className="text-brand-primary underline" href="/legal/index.html?page=privacy" target="_blank" rel="noreferrer">Draft Privacy notice</a> (pending lawyer review).</span>
+            <span>I consent to storing and processing this file for the selected tenancy. Do not upload sensitive identity or financial documents. <a className="text-brand-primary underline" href="/legal/index.html?page=privacy" target="_blank" rel="noreferrer">Draft Privacy notice</a> (pending lawyer review).</span>
           </label>
 
           <div>
-            <label className="block font-bold text-text-primary mb-1">Access Hcope</label>
+            <label className="block font-bold text-text-primary mb-1">Access Scope</label>
             <select
               value={access}
               onChange={(e) => setAccess(e.target.value)}
@@ -271,7 +262,7 @@ export function UploadDocModal({ isOpen, onClose, onUpload }) {
               type="submit"
               className="px-5 py-2 bg-brand-primary text-white rounded-lg font-semibold hover:bg-brand-dark shadow-xs"
             >
-              Add demo file
+              Upload Document
             </button>
           </div>
         </form>

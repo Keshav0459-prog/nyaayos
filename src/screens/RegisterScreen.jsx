@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { User, Mail, Phone, Lock, Home, Building2, Gavel, AlertCircle, CheckCircle2, ShieldCheck, ArrowRight, X } from 'lucide-react';
+import { User, Mail, Phone, Lock, Home, Building2, Gavel, ShieldAlert, AlertCircle, CheckCircle2, ShieldCheck, ArrowRight, X } from 'lucide-react';
 import { PublicHeader } from '../components/Navigation';
 import { useAuth } from '../context/AuthContext';
 import { isFirebaseConfigured } from '../lib/firebase';
+import { userPreferencesCache } from '../lib/userPreferencesCache';
 
 export default function RegisterScreen({ onNavigate, onLogin }) {
   const { signUp, signInWithGoogle } = useAuth();
@@ -78,10 +79,26 @@ export default function RegisterScreen({ onNavigate, onLogin }) {
         name,
         email,
         phone,
-        role,
+        role: role === 'advocate' ? 'tenant' : role,
         password,
         consentAccepted: privacyConsent
       });
+
+      if (profile?.uid) {
+        userPreferencesCache.set(profile.uid, { selectedRoleIntent: role });
+      }
+      if (role === 'dispute_victim') {
+        onNavigate('screen-18-deposit-clock');
+        return;
+      }
+      if (role === 'landlord') {
+        onNavigate('screen-5-landlord-dashboard');
+        return;
+      }
+      if (role === 'advocate') {
+        onNavigate('screen-11-advocate-workspace');
+        return;
+      }
 
       const userRole = profile?.role || role;
       if (userRole === 'landlord') {
@@ -118,13 +135,18 @@ export default function RegisterScreen({ onNavigate, onLogin }) {
             </div>
           )}
 
-          {/* Google Sign Up */}
+          {/* Google Sign Up (OAuth 2.0 with Selected Role) */}
           <div className="mb-5 space-y-2">
             <button
               type="button"
-              onClick={handleGoogleSignUp}
-              disabled={isSubmitting || !isFirebaseConfigured}
-              className="w-full py-2.5 px-4 bg-white hover:bg-surface-subtle text-text-primary border border-surface-border rounded-xl font-bold text-xs shadow-2xs hover:shadow-xs transition-all flex items-center justify-center gap-3 active:scale-[0.99]"
+              onClick={() => {
+                const base = window.location.hostname === '129.225.117.157'
+                  ? 'http://129.225.117.157.nip.io/api/auth/google'
+                  : '/api/auth/google';
+                window.location.assign(`${base}?role=${encodeURIComponent(role)}`);
+              }}
+              disabled={isSubmitting}
+              className="btn-tactile w-full py-2.5 px-4 bg-white hover:bg-surface-subtle text-text-primary border border-surface-border rounded-xl font-bold text-xs shadow-card-modern flex items-center justify-center gap-3"
             >
               <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                 <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -132,7 +154,7 @@ export default function RegisterScreen({ onNavigate, onLogin }) {
                 <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
                 <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
               </svg>
-              <span>{isFirebaseConfigured ? 'Sign Up with Google' : 'Google sign-up · Coming soon'}</span>
+              <span>Sign Up with Google</span>
             </button>
             <div className="relative flex items-center justify-center my-4">
               <div className="border-t border-surface-border w-full"></div>
@@ -190,42 +212,62 @@ export default function RegisterScreen({ onNavigate, onLogin }) {
 
             <div>
               <label className="block font-bold text-text-primary mb-1">Select Account Role</label>
-              <p className="text-[10px] text-text-secondary mb-2">New accounts start as tenant. Manager access is pending review; advocate onboarding is coming soon.</p>
-              <div className="grid grid-cols-3 gap-2">
+              <p className="text-[10px] text-text-secondary mb-2">Choose your role — your Google Sign-Up or email account will open directly in this workspace.</p>
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setRole('tenant')}
-                  className={`p-3 rounded-xl border flex flex-col items-center text-center transition-all ${
+                  className={`btn-tactile p-3 rounded-[14px] border flex flex-col items-center text-center transition-all ${
                     role === 'tenant'
-                      ? 'border-brand-primary bg-brand-light/50 font-bold text-brand-primary'
+                      ? 'border-brand-primary bg-brand-light/50 font-bold text-brand-primary shadow-card-modern'
                       : 'border-surface-border bg-surface-subtle text-text-secondary hover:text-text-primary'
                   }`}
                 >
                   <Home className="w-4 h-4 mb-1" />
-                  <span className="text-[11px]">Tenant</span>
+                  <span className="text-[11px]">Tenant (Kirayedar)</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setRole('landlord')}
-                  className={`p-3 rounded-xl border flex flex-col items-center text-center transition-all ${
+                  className={`btn-tactile p-3 rounded-[14px] border flex flex-col items-center text-center transition-all ${
                     role === 'landlord'
-                      ? 'border-brand-primary bg-brand-light/50 font-bold text-brand-primary'
+                      ? 'border-brand-primary bg-brand-light/50 font-bold text-brand-primary shadow-card-modern'
                       : 'border-surface-border bg-surface-subtle text-text-secondary hover:text-text-primary'
                   }`}
                 >
                   <Building2 className="w-4 h-4 mb-1" />
-                  <span className="text-[11px]">Landlord</span>
+                  <span className="text-[11px]">Landlord / Owner</span>
                 </button>
                 <button
                   type="button"
-                  disabled
-                  title="Advocate onboarding is not available yet"
-                  className="p-3 rounded-xl border flex flex-col items-center text-center opacity-60 cursor-not-allowed border-surface-border bg-surface-subtle text-text-secondary"
+                  onClick={() => setRole('advocate')}
+                  className={`btn-tactile p-3 rounded-[14px] border flex flex-col items-center text-center transition-all ${
+                    role === 'advocate'
+                      ? 'border-brand-primary bg-brand-light/50 font-bold text-brand-primary shadow-card-modern'
+                      : 'border-surface-border bg-surface-subtle text-text-secondary hover:text-text-primary'
+                  }`}
                 >
                   <Gavel className="w-4 h-4 mb-1" />
-                  <span className="text-[11px]">Advocate · Coming soon</span>
+                  <span className="text-[11px]">Advocate / Mediator</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRole('dispute_victim')}
+                  className={`btn-tactile p-3 rounded-[14px] border flex flex-col items-center text-center transition-all ${
+                    role === 'dispute_victim'
+                      ? 'border-brand-primary bg-brand-light/50 font-bold text-brand-primary shadow-card-modern'
+                      : 'border-surface-border bg-surface-subtle text-text-secondary hover:text-text-primary'
+                  }`}
+                >
+                  <ShieldAlert className="w-4 h-4 mb-1" />
+                  <span className="text-[11px]">Fraud / Deposit Victim</span>
                 </button>
               </div>
+              {role === 'advocate' && (
+                <p className="mt-2 text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                  Advocate accounts start with pending Bar Council verification. Click <strong>Sign Up with Google</strong> above for instant advocate workspace onboarding.
+                </p>
+              )}
             </div>
 
             <div>

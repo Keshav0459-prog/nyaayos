@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+
+const fixturePassword = randomBytes(24).toString('base64url');
 
 import { auditService } from '../src/services/auditService.js';
 import { authService } from '../src/services/authService.js';
@@ -40,7 +43,7 @@ test('2. Auth Service enforces unverified status on advocate registration and bl
   const tenant = await authService.register({
     name: 'Vikram Rathore',
     email: 'vikram.rathore@example.com',
-    password: 'password123',
+    password: fixturePassword,
     role: 'tenant'
   });
   assert.equal(tenant.role, 'tenant');
@@ -50,7 +53,7 @@ test('2. Auth Service enforces unverified status on advocate registration and bl
   const advocate = await authService.register({
     name: 'Adv. Test Applicant',
     email: 'adv.applicant@example.com',
-    password: 'password123',
+    password: fixturePassword,
     role: 'advocate'
   });
   assert.equal(advocate.role, 'tenant');
@@ -61,40 +64,100 @@ test('2. Auth Service enforces unverified status on advocate registration and bl
   const malicious = await authService.register({
     name: 'Attacker',
     email: 'attacker@example.com',
-    password: 'password123',
+    password: fixturePassword,
     role: 'admin'
   });
   assert.equal(malicious.role, 'tenant', 'Self-registration as admin must be blocked');
 });
 
 test('3. Property Service enforces Rajasthan city validation and assigns ownerId', async () => {
-  // Valid Rajasthan city (Udaipur)
-  const prop = await propertyService.createProperty('landlord-udaipur-1', {
-    name: 'Fateh Sagar Villa',
-    city: 'Udaipur',
-    locality: 'Saheli Nagar',
-    rent: 35000,
-    deposit: 70000
-  });
+  const previousWindow = globalThis.window;
+  const previousFetch = globalThis.fetch;
+  let sentRequest;
+  globalThis.window = {};
+  globalThis.fetch = async (url, options) => {
+    sentRequest = { url, options };
+    return {
+      ok: true,
+      status: 201,
+      json: async () => ({ property: {
+        id: 'property-api-1', ownerId: 'landlord-udaipur-1', city: 'Udaipur',
+        state: 'Rajasthan', status: 'Vacant'
+      } })
+    };
+  };
+  try {
+    const prop = await propertyService.createProperty('landlord-udaipur-1', {
+      name: 'Fateh Sagar Villa',
+      unit: 'Unit 4',
+      address: 'Saheli Nagar',
+      type: 'Apartment',
+      pin: '313001',
+      city: 'Udaipur',
+      rent: 35000,
+      deposit: 70000
+    });
 
-  assert.equal(prop.ownerId, 'landlord-udaipur-1', 'Canonical ownerId must equal landlord UID');
-  assert.equal(prop.landlordUid, 'landlord-udaipur-1');
-  assert.equal(prop.city, 'Udaipur');
-  assert.equal(prop.state, 'Rajasthan');
-  assert.equal(prop.status, 'Vacant');
+    assert.equal(prop.ownerId, 'landlord-udaipur-1', 'Canonical ownerId must come from the authenticated API');
+    assert.equal(prop.city, 'Udaipur');
+    assert.equal(prop.state, 'Rajasthan');
+    assert.equal(prop.status, 'Vacant');
+    assert.equal(sentRequest.url, '/api/properties');
+    assert.equal(sentRequest.options.headers.get('X-Requested-With'), 'XMLHttpRequest');
+    assert.deepEqual(JSON.parse(sentRequest.options.body), {
+      name: 'Fateh Sagar Villa', address: 'Unit 4, Saheli Nagar', city: 'Udaipur',
+      pincode: '313001', propertyType: 'Apartment', monthlyRentPaise: 3500000, securityDepositPaise: 7000000
+    });
 
-  // Invalid non-Rajasthan city must be rejected
-  await assert.rejects(
-    async () => {
-      await propertyService.createProperty('landlord-delhi-1', {
-        name: 'Delhi Enclave',
-        city: 'New Delhi',
-        rent: 40000
-      });
-    },
-    /Jurisdiction Constraint/,
-    'Non-Rajasthan cities must be strictly rejected'
-  );
+    await assert.rejects(
+      () => propertyService.createProperty('landlord-delhi-1', {
+        name: 'Delhi Enclave', city: 'New Delhi', rent: 40000
+      }),
+      /Jurisdiction Constraint/,
+      'Non-Rajasthan cities must be strictly rejected'
+    );
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  }
+});
+
+test('Tenancy Service surfaces API rejection instead of reporting a local draft save', async () => {
+  const previousWindow = globalThis.window;
+  const previousFetch = globalThis.fetch;
+  const previousDrafts = globalThis.localStorage.getItem('nyaayos_tenancies');
+  globalThis.window = {};
+  globalThis.fetch = async () => ({ ok: false, status: 403, json: async () => ({ error: 'Tenant role required.' }) });
+  try {
+    await assert.rejects(
+      tenancyService.createTenancyDraft({ authorUid: 'landlord-current-user', propertyName: 'Draft' }),
+      /permission for this action/i
+    );
+    assert.equal(globalThis.localStorage.getItem('nyaayos_tenancies'), previousDrafts);
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  }
+});
+
+test('Tenancy Service uses the authenticated API result, including an empty list', async () => {
+  const previousWindow = globalThis.window;
+  const previousFetch = globalThis.fetch;
+  globalThis.window = {};
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, '/api/tenancies');
+    assert.equal(options.credentials, 'same-origin');
+    return { ok: true, status: 200, json: async () => [] };
+  };
+  try {
+    assert.deepEqual(await tenancyService.getTenancies('tenant-without-lease', 'tenant'), []);
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  }
 });
 
 test('4. Tenancy Service saves canonical flat IDs and manages advocate review lifecycle', async () => {
@@ -103,8 +166,8 @@ test('4. Tenancy Service saves canonical flat IDs and manages advocate review li
     tenantId: 'tenant-jodhpur-1',
     propertyName: 'Flat 108, Paota Residency',
     city: 'Jodhpur',
-    monthlyRent: 22000,
-    securityDeposit: 44000
+    monthlyRentPaise: 2200000,
+    securityDepositPaise: 4400000
   });
 
   assert.equal(draft.landlordId, 'landlord-jodhpur-1', 'Must have canonical flat landlordId');
@@ -126,7 +189,7 @@ test('4. Tenancy Service saves canonical flat IDs and manages advocate review li
   assert.equal(reviewResult.advocateBarRegNo, null);
 });
 
-test('5. Rent Record Service records payment with tenantId and non-escrow disclaimer', async () => {
+test('5. Rent Record Service records self-reported payment with tenantId', async () => {
   const payment = await rentRecordService.recordPayment({
     tenancyId: 'tenancy-jaipur-1',
     tenantId: 'tenant-jaipur-1',
@@ -141,9 +204,9 @@ test('5. Rent Record Service records payment with tenantId and non-escrow discla
   assert.equal(payment.tenantId, 'tenant-jaipur-1');
   assert.equal(payment.recordedByUid, 'tenant-jaipur-1');
   assert.equal(payment.landlordId, 'landlord-jaipur-1');
-  assert.equal(payment.amountPaid, 28500);
+  assert.equal(payment.amountPaise, 2850000);
   assert.equal(payment.status, 'recorded_by_tenant');
-  assert.ok(payment.nonEscrowNotice.includes('Non-escrow'));
+  assert.ok(payment.recordNotice.includes('does not verify'));
 
   // Landlord acknowledgment
   const acknowledged = await rentRecordService.acknowledgePayment(payment.id, 'landlord-jaipur-1');

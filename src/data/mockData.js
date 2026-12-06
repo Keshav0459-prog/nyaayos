@@ -16,8 +16,8 @@ export const MOCK_DATA = {
       monthlyRent: 28500,
       dueDay: 5,
       securityDeposit: 57000,
-      depositMonths: 2,
-      depositStatus: "User-recorded on draft • Non-escrow",
+      depositMonths: 1,
+      depositStatus: "User-recorded on draft • No money held",
       agreementStatus: "Demo draft · review pending",
       advocateName: "Unassigned (demo)",
       landlord: {
@@ -81,8 +81,7 @@ export const MOCK_DATA = {
       datePaid: "04 Dec 2024",
       mode: "UPI",
       reference: "4341908291",
-      status: "Acknowledged",
-      receiptFile: "Receipt_Dec_2024.pdf"
+      status: "Self-reported"
     },
     {
       id: "rent-2",
@@ -92,8 +91,7 @@ export const MOCK_DATA = {
       datePaid: "03 Nov 2024",
       mode: "UPI",
       reference: "4311099201",
-      status: "Acknowledged",
-      receiptFile: "Receipt_Nov_2024.pdf"
+      status: "Self-reported"
     },
     {
       id: "rent-3",
@@ -103,8 +101,7 @@ export const MOCK_DATA = {
       datePaid: "05 Oct 2024",
       mode: "NEFT",
       reference: "HDFC90218",
-      status: "Acknowledged",
-      receiptFile: "Receipt_Oct_2024.pdf"
+      status: "Self-reported"
     },
     {
       id: "rent-4",
@@ -114,8 +111,7 @@ export const MOCK_DATA = {
       datePaid: "04 Sep 2024",
       mode: "UPI",
       reference: "4249102837",
-      status: "Acknowledged",
-      receiptFile: "Receipt_Sep_2024.pdf"
+      status: "Self-reported"
     },
     {
       id: "rent-5",
@@ -125,8 +121,7 @@ export const MOCK_DATA = {
       datePaid: "01 Aug 2024",
       mode: "IMPS",
       reference: "421481902",
-      status: "Acknowledged",
-      receiptFile: "Receipt_Aug_2024.pdf"
+      status: "Self-reported"
     }
   ],
   vaultDocuments: [

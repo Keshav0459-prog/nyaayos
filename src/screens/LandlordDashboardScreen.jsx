@@ -1,9 +1,10 @@
 import React from 'react';
 import { 
   Building, Plus, FileText, Send, CheckCircle2, 
-  ArrowRight, Users, Calendar, AlertCircle, MapPin, ShieldCheck 
+  ArrowRight, Users, Calendar, AlertCircle, MapPin
 } from 'lucide-react';
 import { AppSidebar } from '../components/Navigation';
+import { formatPaise } from '../services/apiClient.js';
 
 export default function LandlordDashboardScreen({ 
   data = {}, 
@@ -11,32 +12,7 @@ export default function LandlordDashboardScreen({
   currentRole, 
   onSwitchRole 
 }) {
-  const properties = Array.isArray(data?.landlordProperties) && data.landlordProperties.length > 0 
-    ? data.landlordProperties 
-    : [
-        {
-          id: 'prop-demo-1',
-          name: 'Flat 402, Royal Palms',
-          address: 'Flat 402, Royal Palms, C-Scheme, Ashok Nagar',
-          city: 'Jaipur',
-          pincode: '302001',
-          monthlyRent: 18500,
-          status: 'Occupied',
-          currentTenantName: 'Arjun Sharma',
-          agreementStatus: 'Under Advocate Review'
-        },
-        {
-          id: 'prop-demo-2',
-          name: 'Villa 12, Malviya Nagar',
-          address: 'Villa 12, Sector 4, Malviya Nagar',
-          city: 'Jaipur',
-          pincode: '302017',
-          monthlyRent: 32000,
-          status: 'Vacant',
-          currentTenantName: 'None',
-          agreementStatus: 'Available for Lease'
-        }
-      ];
+  const properties = Array.isArray(data?.landlordProperties) ? data.landlordProperties : [];
 
   const currentDateString = new Date().toLocaleDateString('en-IN', {
     weekday: 'long',
@@ -63,15 +39,14 @@ export default function LandlordDashboardScreen({
                 Owner Workspace
               </span>
               <span className="text-xs text-text-secondary flex items-center gap-1">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
-                <span>Rajasthan Property Registry • {currentDateString}</span>
+                <span>Account workspace • {currentDateString}</span>
               </span>
             </div>
             <h1 className="font-serif text-2xl sm:text-3xl font-bold text-text-primary">
               Property &amp; Tenancy Overview
             </h1>
             <p className="text-xs text-text-secondary">
-              {properties.length} Example units • Not registered or legally verified
+              {properties.length} {properties.length === 1 ? 'property' : 'properties'} in your account
             </p>
           </div>
 
@@ -94,14 +69,14 @@ export default function LandlordDashboardScreen({
         </div>
 
         {/* Properties Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 text-xs">
+        {properties.length === 0 ? <section className="rounded-xl border bg-white p-8 text-center"><h2 className="font-semibold">No properties are linked to this account</h2><p className="mt-2 text-sm text-text-secondary">Register a property to create an in-app tenancy draft for a registered tenant.</p><button onClick={() => onNavigate('screen-6-property-details')} className="mt-4 rounded-lg bg-brand-primary px-4 py-2 text-sm font-semibold text-white">Register property</button></section> : <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 text-xs">
           {properties.map((prop) => {
-            const rent = Number(prop.monthlyRent || prop.rent || 18500);
-            const address = prop.address || prop.locality || `${prop.city || 'Jaipur'}, Rajasthan`;
-            const pincode = prop.pincode || prop.pin || '302001';
-            const tenant = prop.currentTenantName || prop.tenantName || 'Arjun Sharma';
-            const status = prop.status || 'Occupied';
-            const agreement = prop.agreementStatus || (prop.activeTenancyId ? 'Active Tenancy' : 'Under Review');
+            const rentPaise = Number.isSafeInteger(prop.monthlyRentPaise) ? prop.monthlyRentPaise : 0;
+            const address = prop.address || prop.city || 'Address not recorded';
+            const pincode = prop.pincode || 'Not recorded';
+            const tenant = prop.currentTenantName || 'No tenant linked';
+            const status = prop.status || 'Status not recorded';
+            const agreement = prop.activeTenancyId ? 'Tenancy linked' : 'No tenancy linked';
 
             return (
               <div 
@@ -111,14 +86,14 @@ export default function LandlordDashboardScreen({
                 <div className="space-y-3.5">
                   <div className="flex items-center justify-between">
                     <span className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full tracking-wider ${
-                      status === 'Occupied' 
+                      status === 'Occupied'
                         ? 'bg-brand-light text-brand-primary border border-brand-primary/20' 
                         : 'bg-amber-50 text-amber-800 border border-amber-200'
                     }`}>
                       {status}
                     </span>
                     <span className="font-serif text-base font-bold text-brand-primary numeral-tabular">
-                      ₹{rent.toLocaleString('en-IN')}<span className="text-xs font-normal text-text-secondary">/mo</span>
+                      {formatPaise(rentPaise)}<span className="text-xs font-normal text-text-secondary">/mo</span>
                     </span>
                   </div>
                   <div>
@@ -154,7 +129,7 @@ export default function LandlordDashboardScreen({
               </div>
             );
           })}
-        </div>
+        </div>}
 
         {/* Action Items & Payment Confirmations */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -174,58 +149,15 @@ export default function LandlordDashboardScreen({
             </div>
 
             <div className="space-y-2 text-xs">
-              <div className="p-3 bg-surface-subtle rounded-lg border border-surface-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-text-primary">Flat 402, Royal Palms</span>
-                    <span className="text-[10px] bg-brand-light text-brand-primary px-1.5 py-0.5 rounded font-bold">
-                      Arjun Sharma
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-text-secondary mt-0.5">January 2025 • ₹18,500 (UPI Ref: UPI/500412891024/HDFC)</p>
-                </div>
-                <button
-                  onClick={() => alert('Demo record only. No payment was verified or confirmed.')}
-                  className="px-3.5 py-1.5 bg-brand-primary hover:bg-brand-dark text-white rounded font-medium text-xs self-start sm:self-auto shrink-0 shadow-2xs flex items-center gap-1"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Demo record</span>
-                </button>
-              </div>
-
-              <div className="p-3 bg-surface-subtle rounded-lg border border-surface-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-text-primary">Flat 402, Royal Palms</span>
-                    <span className="text-[10px] bg-brand-light text-brand-primary px-1.5 py-0.5 rounded font-bold">
-                      Arjun Sharma
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-text-secondary mt-0.5">December 2024 • ₹18,500 (NEFT Ref: NEFT/N12058190248/SBI)</p>
-                </div>
-                <button
-                  onClick={() => alert('Demo record only. No payment was verified or confirmed.')}
-                  className="px-3.5 py-1.5 bg-brand-primary hover:bg-brand-dark text-white rounded font-medium text-xs self-start sm:self-auto shrink-0 shadow-2xs flex items-center gap-1"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Demo record</span>
-                </button>
-              </div>
+              <p className="py-6 text-center text-xs text-text-secondary">Rent entries are self-reported records. Open the ledger to review entries shared by tenants; no payment confirmation or transfer is available.</p>
             </div>
           </div>
 
           <div className="lg:col-span-4 bg-surface rounded-xl p-5 border border-surface-border shadow-xs space-y-3">
             <h3 className="font-bold text-xs uppercase tracking-wider text-text-primary">Document Requests</h3>
             <p className="text-xs text-text-secondary leading-relaxed">
-              Request tenant identification documents, police verification receipts, or utility meter readings directly.
+              Document request workflows are not available in this preview. Submitted documents are not independently verified.
             </p>
-            <button
-              onClick={() => alert('Opening Document Request Form...')}
-              className="w-full py-2 bg-brand-primary hover:bg-brand-dark text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-xs"
-            >
-              <Send className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Send Document Request</span>
-            </button>
           </div>
         </div>
       </main>

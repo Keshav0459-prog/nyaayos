@@ -14,6 +14,7 @@ import {
 } from '../lib/firebase.js';
 import { MOCK_DATA } from '../data/mockData.js';
 import { auditService } from './auditService.js';
+import { apiRequest } from './apiClient.js';
 
 const LOCAL_STORAGE_KEY = 'nyaayos_properties';
 
@@ -85,11 +86,28 @@ export const propertyService = {
       furnishing: propertyData.furnishing || 'Semi-Furnished',
       capacity: propertyData.capacity || 'Sole Owner',
       electricityKNumber: propertyData.kNumber || '',
-      rent: Number(propertyData.rent) || 25000,
-      deposit: Number(propertyData.deposit) || 50000,
+      monthlyRentPaise: Number.isSafeInteger(propertyData.monthlyRentPaise) ? propertyData.monthlyRentPaise : Math.round((Number(propertyData.rent) || 25000) * 100),
+      securityDepositPaise: Number.isSafeInteger(propertyData.securityDepositPaise) ? propertyData.securityDepositPaise : Math.round((Number(propertyData.deposit) || 50000) * 100),
       status: 'Vacant',
       createdAt: new Date().toISOString()
     };
+
+    if (typeof window !== 'undefined') {
+      const result = await apiRequest('/api/properties', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: record.name,
+          address: [propertyData.unit, record.address].filter(Boolean).join(', '),
+          city: record.city,
+          pincode: record.pincode,
+          propertyType: record.propertyType,
+          monthlyRentPaise: record.monthlyRentPaise,
+          securityDepositPaise: record.securityDepositPaise
+        })
+      });
+      if (!result.property) throw new Error('The property API returned no saved property.');
+      return result.property;
+    }
 
     if (isFirebaseConfigured && db) {
       try {
@@ -101,24 +119,6 @@ export const propertyService = {
         record.propertyId = docRef.id;
       } catch (err) {
         console.warn('A background operation failed.');
-        record.id = 'prop-' + Date.now();
-        record.propertyId = record.id;
-      }
-    } else if (typeof window !== 'undefined') {
-      try {
-        const res = await fetch('/api/properties', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(record)
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.property) {
-            record.id = data.property.id;
-            record.propertyId = data.property.id;
-          }
-        }
-      } catch (err) {
         record.id = 'prop-' + Date.now();
         record.propertyId = record.id;
       }
@@ -150,6 +150,12 @@ export const propertyService = {
    * Fetch properties owned by landlord
    */
   async getProperties(landlordUid) {
+    if (typeof window !== 'undefined') {
+      const properties = await apiRequest('/api/properties');
+      if (!Array.isArray(properties)) throw new Error('The property API returned an invalid list.');
+      return properties;
+    }
+
     if (isFirebaseConfigured && db && landlordUid) {
       try {
         const q = query(
@@ -160,18 +166,6 @@ export const propertyService = {
         return snap.docs.map(d => ({ id: d.id, propertyId: d.id, ...d.data() }));
       } catch (err) {
         console.warn('A background operation failed.');
-      }
-    }
-
-    if (typeof window !== 'undefined') {
-      try {
-        const res = await fetch(`/api/properties?ownerId=${encodeURIComponent(landlordUid || '')}`);
-        if (res.ok) {
-          const list = await res.json();
-          if (Array.isArray(list) && list.length > 0) return list;
-        }
-      } catch (err) {
-        // Fallback
       }
     }
 

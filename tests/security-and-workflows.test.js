@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+
+const fixturePassword = randomBytes(24).toString('base64url');
 
 import { auditService } from '../src/services/auditService.js';
 import { authService } from '../src/services/authService.js';
@@ -32,7 +35,7 @@ test('SECURITY 2: Privilege escalation denial - users cannot self-assign admin o
   const applicant = await authService.register({
     name: 'Adv. Test Self-Register',
     email: `adv.test.${Date.now()}@example.com`,
-    password: 'Password123!',
+    password: fixturePassword,
     role: 'advocate'
   });
 
@@ -44,7 +47,7 @@ test('SECURITY 2: Privilege escalation denial - users cannot self-assign admin o
   const maliciousAdmin = await authService.register({
     name: 'Hacker Trying Admin',
     email: `hacker.${Date.now()}@example.com`,
-    password: 'Password123!',
+    password: fixturePassword,
     role: 'admin'
   });
 
@@ -98,7 +101,7 @@ test('COMPLETE 15-STEP BUSINESS WORKFLOW: Tenant -> Landlord -> Advocate Real Jo
   const tenantUser = await authService.register({
     name: 'Arjun Sharma',
     email: `arjun.sharma.${timestamp}@example.com`,
-    password: 'password123',
+    password: fixturePassword,
     phone: '+91 98290 10001',
     role: 'tenant'
   });
@@ -109,7 +112,7 @@ test('COMPLETE 15-STEP BUSINESS WORKFLOW: Tenant -> Landlord -> Advocate Real Jo
   const landlordUser = await authService.register({
     name: 'Ramesh Chandra Mehta',
     email: `rcmehta.${timestamp}@example.com`,
-    password: 'password123',
+    password: fixturePassword,
     phone: '+91 98290 20002',
     role: 'landlord'
   });
@@ -160,8 +163,8 @@ test('COMPLETE 15-STEP BUSINESS WORKFLOW: Tenant -> Landlord -> Advocate Real Jo
     tenantId: tenantUser.uid,
     propertyName: property.name,
     city: property.city,
-    monthlyRent: property.rent,
-    securityDeposit: property.deposit,
+    monthlyRentPaise: property.monthlyRentPaise,
+    securityDepositPaise: property.securityDepositPaise,
     dueDay: 5,
     landlord: { name: landlordUser.displayName, email: landlordUser.email },
     tenant: { name: tenantUser.displayName, email: tenantUser.email }
@@ -191,7 +194,7 @@ test('COMPLETE 15-STEP BUSINESS WORKFLOW: Tenant -> Landlord -> Advocate Real Jo
   const advocateUser = await authService.register({
     name: 'Adv. Rajeshwar Singh',
     email: `adv.rajeshwar.${timestamp}@example.com`,
-    password: 'password123',
+    password: fixturePassword,
     role: 'advocate'
   });
   assert.equal(advocateUser.role, 'tenant');
@@ -206,7 +209,7 @@ test('COMPLETE 15-STEP BUSINESS WORKFLOW: Tenant -> Landlord -> Advocate Real Jo
   }, advocateReviewNotes);
   assert.ok(reviewResult);
 
-  // Step 11: Tenant logs monthly rent payment (Non-escrow mutual record)
+  // Step 11: Tenant logs monthly rent payment (self-reported record)
   const paymentEntry = await rentRecordService.recordPayment({
     tenancyId: tenancyDraft.id,
     tenantId: tenantUser.uid,
@@ -221,7 +224,7 @@ test('COMPLETE 15-STEP BUSINESS WORKFLOW: Tenant -> Landlord -> Advocate Real Jo
   assert.equal(paymentEntry.tenantId, tenantUser.uid);
   assert.equal(paymentEntry.landlordId, landlordUser.uid);
   assert.equal(paymentEntry.status, 'recorded_by_tenant');
-  assert.ok(paymentEntry.nonEscrowNotice.includes('Non-escrow'));
+  assert.ok(paymentEntry.recordNotice.includes('does not verify'));
 
   // Step 12: Landlord Mutual Acknowledgment on Ledger
   const acknowledgedLedger = await rentRecordService.acknowledgePayment(paymentEntry.id, landlordUser.uid);

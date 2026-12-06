@@ -1,110 +1,103 @@
 import React, { useState } from 'react';
 import { 
   Mail, Lock, Eye, EyeOff, LogIn, AlertCircle,
-  ShieldCheck, User, Building, Gavel, ShieldAlert, ArrowRight, CheckCircle2 
+  ShieldCheck, CheckCircle2, Home, Building2, Gavel, ShieldAlert
 } from 'lucide-react';
 import { PublicHeader } from '../components/Navigation';
 import { useAuth } from '../context/AuthContext';
-import { isDemoMode, isFirebaseConfigured } from '../lib/firebase';
+import { userPreferencesCache } from '../lib/userPreferencesCache';
+
+const ROLE_OPTIONS = [
+  {
+    id: 'tenant',
+    label: 'Tenant (Kirayedar)',
+    subtitle: 'View your rented flat or browse available Rajasthan properties',
+    icon: Home
+  },
+  {
+    id: 'landlord',
+    label: 'Landlord / Owner',
+    subtitle: 'List flats, run condition reports & manage Schedule-D',
+    icon: Building2
+  },
+  {
+    id: 'advocate',
+    label: 'Advocate / Mediator',
+    subtitle: 'Review AI-drafted notices & mediate deposit disputes (48h)',
+    icon: Gavel
+  },
+  {
+    id: 'dispute_victim',
+    label: 'Fraud / Deposit Victim',
+    subtitle: 'Deposit withheld or fraud? Start 30-day clock & ₹299 notice',
+    icon: ShieldAlert
+  }
+];
 
 export default function SignInScreen({ onNavigate }) {
-  const { signIn, signInWithGoogle, signInAsRole, resetPassword } = useAuth();
-  const [identifier, setIdentifier] = useState('');
+  const { signIn, resetPassword } = useAuth();
+  const [selectedRole, setSelectedRole] = useState('tenant');
+  const [identifier, setIdentifier] = useState(() => userPreferencesCache.getRememberedEmail());
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
-  const [errorMsg, setmrrorMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showGoogleModal, setShowGoogleModal] = useState(false);
-  const [googlemmail, setGooglemmail] = useState('');
-  const [googleName, setGoogleName] = useState('');
-  const [googleRole, setGoogleRole] = useState('tenant');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setmrrorMsg('');
+    setErrorMsg('');
     setInfoMsg('');
     setIsSubmitting(true);
     try {
       const profile = await signIn(identifier, password);
-      const role = profile.role || 'tenant';
-
-      if (role === 'landlord') {
-        onNavigate('screen-5-landlord-dashboard');
-      } else if (role === 'advocate') {
-        onNavigate('screen-11-advocate-workspace');
-      } else if (role === 'admin') {
-        onNavigate('screen-15-admin');
-      } else {
-        onNavigate('screen-4-tenant-dashboard');
-      }
-    } catch (err) {
-      setmrrorMsg(err.message || 'Unable to authenticate. Please verify your credentials.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleRoleQuickAccess = async (role) => {
-    setmrrorMsg('');
-    setIsSubmitting(true);
-    try {
-      const profile = await signInAsRole(role);
-      if (role === 'landlord') {
-        onNavigate('screen-5-landlord-dashboard');
-      } else if (role === 'advocate') {
-        onNavigate('screen-11-advocate-workspace');
-      } else if (role === 'admin') {
-        onNavigate('screen-15-admin');
-      } else {
-        onNavigate('screen-4-tenant-dashboard');
-      }
-    } catch (err) {
-      setmrrorMsg(err.message || 'Quick access login failed.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleGoogleSignIn = async (custommmail = null, customName = null, selectedRole = null) => {
-    setmrrorMsg('');
-    setIsSubmitting(true);
-    try {
-      const emailToUse = custommmail || googlemmail;
-      if (!emailToUse) {
-        setShowGoogleModal(true);
-        setIsSubmitting(false);
+      userPreferencesCache.setRememberedEmail(rememberMe ? identifier : '');
+      userPreferencesCache.set(profile.uid, { selectedRoleIntent: selectedRole });
+      if (selectedRole === 'dispute_victim') {
+        onNavigate('screen-18-deposit-clock');
         return;
       }
-      const roleToUse = selectedRole || googleRole || 'tenant';
-      const nameToUse = customName || googleName || emailToUse.split('@')[0];
+      const role = profile.role || selectedRole || 'tenant';
+      const cached = userPreferencesCache.get(profile.uid);
+      if (cached.lastScreen && !['screen-1-homepage', 'screen-2-signin', 'screen-3-register'].includes(cached.lastScreen)) {
+        onNavigate(cached.lastScreen);
+        return;
+      }
 
-      const profile = await signInWithGoogle(roleToUse, {
-        email: emailToUse,
-        name: nameToUse,
-        role: roleToUse
-      });
-      setShowGoogleModal(false);
-      const role = profile.role || roleToUse;
-      onNavigate(role === 'landlord' ? 'screen-5-landlord-dashboard' : 'screen-4-tenant-dashboard');
+      if (role === 'landlord') {
+        onNavigate('screen-5-landlord-dashboard');
+      } else if (role === 'advocate') {
+        onNavigate('screen-11-advocate-workspace');
+      } else if (role === 'admin') {
+        onNavigate('screen-15-admin');
+      } else {
+        onNavigate('screen-4-tenant-dashboard');
+      }
     } catch (err) {
-      setmrrorMsg(err.message || 'Google authentication failed.');
+      setErrorMsg(err.message || 'Unable to authenticate. Please verify your credentials.');
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleGoogleSignIn = () => {
+    const base = window.location.hostname === '129.225.117.157'
+      ? 'http://129.225.117.157.nip.io/api/auth/google'
+      : '/api/auth/google';
+    window.location.assign(`${base}?role=${encodeURIComponent(selectedRole)}`);
   };
 
   const handleForgotPassword = async () => {
     if (!identifier) {
-      setmrrorMsg('Please enter your email above to receive a reset link.');
+      setErrorMsg('Please enter your email above to receive a reset link.');
       return;
     }
     try {
       await resetPassword(identifier);
       setInfoMsg(`Password reset instructions sent to ${identifier}`);
     } catch (err) {
-      setmrrorMsg('Failed to send reset link. Please check the email provided.');
+      setErrorMsg('Failed to send reset link. Please check the email provided.');
     }
   };
 
@@ -113,26 +106,65 @@ export default function SignInScreen({ onNavigate }) {
       <PublicHeader onNavigate={onNavigate} />
 
       <main className="flex-1 flex items-center justify-center p-4 sm:p-6 md:p-8">
-        <div className="max-w-2xl w-full bg-surface rounded-2xl shadow-xl border border-surface-border p-6 sm:p-8 relative">
-          <div className="h-1.5 bg-brand-primary w-full absolute top-0 left-0 rounded-t-2xl"></div>
+        <div className="max-w-2xl w-full bg-surface rounded-[24px] shadow-elevated border border-surface-border p-6 sm:p-8 relative">
+          <div className="h-1.5 bg-brand-primary w-full absolute top-0 left-0 rounded-t-[24px]"></div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-surface-border">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-4 border-b border-surface-border">
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-bold uppercase tracking-wider bg-brand-light text-brand-primary px-2.5 py-0.5 rounded-full">
-                  Rajasthan Tenancy Portal
+                  NyaayOS: Rent Shield
                 </span>
                 <span className="text-xs text-text-secondary flex items-center gap-1">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  Demo preview
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 relative -top-[0.5px]" />
+                  Rajasthan Rent Control Act, 2001
                 </span>
               </div>
               <h1 className="font-serif text-2xl sm:text-3xl font-bold text-text-primary mt-1">
-                Access Tenancy Workspace
+                Sign In &amp; Choose Your Role
               </h1>
               <p className="text-xs text-text-secondary">
-                Sign in to a demo workspace for tenancy records and document previews.
+                Select your role below before signing in with Google, Oracle IAM, or email.
               </p>
+            </div>
+          </div>
+
+          {/* 4-Role Selector (Tenant, Landlord, Advocate, Fraud/Dispute Victim) */}
+          <div className="mb-6">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-text-secondary mb-2">
+              1. Select Account Role / Purpose
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {ROLE_OPTIONS.map((opt) => {
+                const Icon = opt.icon;
+                const active = selectedRole === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setSelectedRole(opt.id)}
+                    className={`btn-tactile text-left p-3 rounded-[14px] border transition-all flex items-start gap-3 ${
+                      active
+                        ? 'border-brand-primary bg-brand-light/60 shadow-card-modern ring-1 ring-brand-primary/30'
+                        : 'border-surface-border bg-surface-subtle/60 hover:bg-surface-subtle'
+                    }`}
+                  >
+                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                      active ? 'bg-brand-primary text-white' : 'bg-white text-text-secondary border border-surface-border'
+                    }`}>
+                      <Icon className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className={`text-xs font-bold ${active ? 'text-brand-primary' : 'text-text-primary'}`}>
+                        {opt.label}
+                      </div>
+                      <p className="text-[11px] text-text-secondary leading-snug mt-0.5">
+                        {opt.subtitle}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -150,133 +182,36 @@ export default function SignInScreen({ onNavigate }) {
             </div>
           )}
 
-          {/* Primary Google Authentication */}
-          <div className="mb-6 space-y-2">
+          {/* Primary SSO Options: Oracle Cloud IAM (Live OIDC) & Google OAuth */}
+          <div className="mb-6 space-y-2.5">
             <button
               type="button"
-              onClick={() => setShowGoogleModal(true)}
-              disabled={isSubmitting || (!isFirebaseConfigured && !isDemoMode)}
+              onClick={() => { window.location.assign('/api/auth/oracle'); }}
+              disabled={isSubmitting}
+              className="w-full py-3 px-4 bg-[#C74634] hover:bg-[#AE3B2B] text-white rounded-xl font-bold text-xs shadow-xs hover:shadow transition-all flex items-center justify-center gap-2.5 active:scale-[0.99]"
+            >
+              <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Continue with Oracle Cloud IAM (OIDC)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleGoogleSignIn}
+              disabled={isSubmitting}
               className="w-full py-3 px-4 bg-white hover:bg-surface-subtle text-text-primary border border-surface-border rounded-xl font-bold text-xs shadow-2xs hover:shadow-xs transition-all flex items-center justify-center gap-3 active:scale-[0.99]"
             >
               <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                 <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
                 <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
                 <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-                <path fill="#mA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
               </svg>
-              <span>{isFirebaseConfigured ? 'Continue with Google' : 'Google sign-in · Coming soon'}</span>
+              <span>Continue with Google</span>
             </button>
             <p className="text-[10px] text-center text-text-secondary">
-              {isFirebaseConfigured ? 'Google authentication' : 'Google sign-in is not connected yet.'}
+              Oracle Cloud Identity Domain SSO &bull; Google OAuth 2.0 active
             </p>
           </div>
-
-          {isDemoMode && <div className="relative flex items-center justify-center my-5">
-            <div className="border-t border-surface-border w-full"></div>
-            <span className="bg-surface px-3 text-[10px] text-text-secondary uppercase tracking-wider font-semibold absolute">
-              Or quick access by role
-            </span>
-          </div>}
-
-          {/* Quick Access Role Selection Grid */}
-          {isDemoMode && <div className="mb-6">
-            <div className="flex items-center justify-between mb-2.5">
-              <span className="text-xs font-bold text-text-primary uppercase tracking-wider">
-                Direct Workspace Access (Pilot Users & mvaluators)
-              </span>
-              <span className="text-[11px] text-text-secondary">One-click role login</span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {/* Tenant */}
-              <button
-                type="button"
-                onClick={() => handleRoleQuickAccess('tenant')}
-                disabled={isSubmitting}
-                className="p-3.5 bg-surface-subtle hover:bg-surface border border-surface-border hover:border-brand-primary/40 rounded-xl text-left transition-all shadow-2xs hover:shadow-xs active:scale-[0.98] group flex items-start justify-between"
-              >
-                <div className="flex items-start gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-brand-light text-brand-primary flex items-center justify-center shrink-0 mt-0.5 group-hover:scale-105 transition-transform">
-                    <User className="w-4 h-4" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <div className="font-bold text-xs text-text-primary group-hover:text-brand-primary flex items-center gap-1.5 transition-colors">
-                      <span>Arjun Sharma</span>
-                      <span className="text-[10px] bg-brand-light text-brand-primary px-2 py-0.2 rounded-full font-semibold uppercase">Tenant</span>
-                    </div>
-                    <p className="text-[11px] text-text-secondary mt-0.5">Flat 402, Royal Palms, Jaipur</p>
-                  </div>
-                </div>
-                <ArrowRight className="w-3.5 h-3.5 text-text-secondary group-hover:text-brand-primary group-hover:translate-x-0.5 transition-all mt-1" aria-hidden="true" />
-              </button>
-
-              {/* Landlord */}
-              <button
-                type="button"
-                onClick={() => handleRoleQuickAccess('landlord')}
-                disabled={isSubmitting}
-                className="p-3.5 bg-surface-subtle hover:bg-surface border border-surface-border hover:border-brand-primary/40 rounded-xl text-left transition-all shadow-2xs hover:shadow-xs active:scale-[0.98] group flex items-start justify-between"
-              >
-                <div className="flex items-start gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-brand-light text-brand-primary flex items-center justify-center shrink-0 mt-0.5 group-hover:scale-105 transition-transform">
-                    <Building className="w-4 h-4" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <div className="font-bold text-xs text-text-primary group-hover:text-brand-primary flex items-center gap-1.5 transition-colors">
-                      <span>Ramesh Chandra Mehta</span>
-                      <span className="text-[10px] bg-brand-light text-brand-primary px-2 py-0.2 rounded-full font-semibold uppercase">Owner</span>
-                    </div>
-                    <p className="text-[11px] text-text-secondary mt-0.5">3 Properties • Jaipur Registry</p>
-                  </div>
-                </div>
-                <ArrowRight className="w-3.5 h-3.5 text-text-secondary group-hover:text-brand-primary group-hover:translate-x-0.5 transition-all mt-1" aria-hidden="true" />
-              </button>
-
-              {/* Advocate */}
-              <button
-                type="button"
-                onClick={() => handleRoleQuickAccess('advocate')}
-                disabled={isSubmitting}
-                className="p-3.5 bg-surface-subtle hover:bg-surface border border-surface-border hover:border-brand-primary/40 rounded-xl text-left transition-all shadow-2xs hover:shadow-xs active:scale-[0.98] group flex items-start justify-between"
-              >
-                <div className="flex items-start gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-brand-light text-brand-primary flex items-center justify-center shrink-0 mt-0.5 group-hover:scale-105 transition-transform">
-                    <Gavel className="w-4 h-4" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <div className="font-bold text-xs text-text-primary group-hover:text-brand-primary flex items-center gap-1.5 transition-colors">
-                      <span>Adv. Rajeshwar Singh</span>
-                      <span className="text-[10px] bg-brand-light text-brand-primary px-2 py-0.2 rounded-full font-semibold uppercase">Advocate</span>
-                    </div>
-                    <p className="text-[11px] text-text-secondary mt-0.5">Bar Reg. R/1429/2012 (Jaipur)</p>
-                  </div>
-                </div>
-                <ArrowRight className="w-3.5 h-3.5 text-text-secondary group-hover:text-brand-primary group-hover:translate-x-0.5 transition-all mt-1" aria-hidden="true" />
-              </button>
-
-              {/* Admin */}
-              <button
-                type="button"
-                onClick={() => handleRoleQuickAccess('admin')}
-                disabled={isSubmitting}
-                className="p-3.5 bg-surface-subtle hover:bg-surface border border-surface-border hover:border-brand-primary/40 rounded-xl text-left transition-all shadow-2xs hover:shadow-xs active:scale-[0.98] group flex items-start justify-between"
-              >
-                <div className="flex items-start gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-brand-light text-brand-primary flex items-center justify-center shrink-0 mt-0.5 group-hover:scale-105 transition-transform">
-                    <ShieldAlert className="w-4 h-4" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <div className="font-bold text-xs text-text-primary group-hover:text-brand-primary flex items-center gap-1.5 transition-colors">
-                      <span>State Registrar</span>
-                      <span className="text-[10px] bg-brand-light text-brand-primary px-2 py-0.2 rounded-full font-semibold uppercase">Admin</span>
-                    </div>
-                    <p className="text-[11px] text-text-secondary mt-0.5">mxample admin screen · Demo</p>
-                  </div>
-                </div>
-                <ArrowRight className="w-3.5 h-3.5 text-text-secondary group-hover:text-brand-primary group-hover:translate-x-0.5 transition-all mt-1" aria-hidden="true" />
-              </button>
-            </div>
-          </div>}
 
           <div className="relative flex items-center justify-center my-6">
             <div className="border-t border-surface-border w-full"></div>
@@ -287,13 +222,13 @@ export default function SignInScreen({ onNavigate }) {
 
           <form onSubmit={handleSubmit} className="space-y-4 text-xs">
             <div>
-              <label className="block font-bold text-text-primary mb-1">mmail or Registered Phone</label>
+              <label className="block font-bold text-text-primary mb-1">Registered Email</label>
               <div className="relative">
                 <input
-                  type="text"
+                  type="email"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="e.g. arjun.sharma@example.com or rcmehta@example.com"
+                  placeholder="e.g. arjun.sharma@nyaayos.in"
                   required
                   className="w-full px-3 py-2.5 pl-9 rounded-lg border border-surface-border bg-surface-subtle focus:bg-surface focus:ring-1 focus:ring-brand-primary focus:outline-none text-xs"
                 />
@@ -317,7 +252,7 @@ export default function SignInScreen({ onNavigate }) {
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="mnter your security password"
+                  placeholder="Enter your password"
                   required
                   className="w-full px-3 py-2.5 pl-9 pr-9 rounded-lg border border-surface-border bg-surface-subtle focus:bg-surface focus:ring-1 focus:ring-brand-primary focus:outline-none text-xs"
                 />
@@ -325,7 +260,8 @@ export default function SignInScreen({ onNavigate }) {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-3 text-text-secondary hover:text-text-primary"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-2 top-2 p-1.5 rounded-md text-text-secondary hover:text-text-primary hover:bg-surface-subtle transition-colors"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -351,9 +287,9 @@ export default function SignInScreen({ onNavigate }) {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-2.5 px-4 rounded-lg bg-brand-primary hover:bg-brand-dark text-white font-semibold transition-all shadow-xs flex items-center justify-center gap-2 disabled:opacity-60 text-xs"
+              className="btn-tactile w-full py-3 px-4 rounded-xl bg-brand-primary hover:bg-brand-dark text-white font-semibold shadow-card-modern flex items-center justify-center gap-2 disabled:opacity-60 text-xs"
             >
-              <LogIn className="w-4 h-4" />
+              <LogIn className="w-4 h-4 relative -top-[0.5px]" />
               <span>{isSubmitting ? 'Authenticating...' : 'Sign In to Workspace'}</span>
             </button>
           </form>
@@ -370,115 +306,6 @@ export default function SignInScreen({ onNavigate }) {
             </span>
           </div>
         </div>
-
-        {/* Google Authentication Modal */}
-        {showGoogleModal && (
-          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-surface rounded-2xl shadow-2xl border border-surface-border max-w-md w-full p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150">
-              <div className="flex items-center justify-between pb-3 border-b border-surface-border">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-full bg-surface-subtle border border-surface-border flex items-center justify-center">
-                    <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
-                      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-                      <path fill="#mA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
-                    </svg>
-                  </div>
-                  <div>
-                    <h3 className="font-serif font-bold text-base text-text-primary">Google Account Authentication</h3>
-                    <p className="text-[11px] text-text-secondary">Sign-in provider is not connected.</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowGoogleModal(false)}
-                  className="text-text-secondary hover:text-text-primary p-1 rounded-lg"
-                >
-                  ✕
-                </button>
-              </div>
-
-              <div className="space-y-4 text-xs">
-                {/* Select Role */}
-                <div>
-                  <label className="block font-bold text-text-primary mb-1.5">Select Workspace Role</label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setGoogleRole('tenant')}
-                      className={`p-2.5 rounded-xl border text-left flex items-center justify-between transition-colors ${
-                        googleRole === 'tenant'
-                          ? 'border-brand-primary bg-brand-light/30 text-brand-primary font-bold'
-                          : 'border-surface-border bg-surface-subtle text-text-secondary'
-                      }`}
-                    >
-                      <span>Tenant (Lessee)</span>
-                      {googleRole === 'tenant' && <CheckCircle2 className="w-4 h-4 text-brand-primary" />}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setGoogleRole('landlord')}
-                      className={`p-2.5 rounded-xl border text-left flex items-center justify-between transition-colors ${
-                        googleRole === 'landlord'
-                          ? 'border-brand-primary bg-brand-light/30 text-brand-primary font-bold'
-                          : 'border-surface-border bg-surface-subtle text-text-secondary'
-                      }`}
-                    >
-                      <span>Landlord (Lessor)</span>
-                      {googleRole === 'landlord' && <CheckCircle2 className="w-4 h-4 text-brand-primary" />}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Google mmail Input */}
-                <div>
-                  <label className="block font-bold text-text-primary mb-1">Google mmail Address</label>
-                  <input
-                    type="email"
-                    placeholder="e.g. arjun.google@gmail.com"
-                    value={googlemmail}
-                    onChange={(e) => setGooglemmail(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-subtle focus:bg-surface focus:ring-1 focus:ring-brand-primary text-xs"
-                  />
-                  <span className="text-[10px] text-text-secondary mt-1 block">
-                    Google sign-in remains unavailable until a verified OAuth provider is configured.
-                  </span>
-                </div>
-
-                {/* Name */}
-                <div>
-                  <label className="block font-bold text-text-primary mb-1">Full Name (Optional)</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Arjun Sharma"
-                    value={googleName}
-                    onChange={(e) => setGoogleName(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-surface-border bg-surface-subtle focus:bg-surface focus:ring-1 focus:ring-brand-primary text-xs"
-                  />
-                </div>
-
-                <div className="pt-2 flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleGoogleSignIn(googlemmail || `user.${Date.now()}@gmail.com`, googleName, googleRole)}
-                    disabled={isSubmitting}
-                    className="flex-1 py-2.5 px-4 bg-brand-primary hover:bg-brand-dark text-white font-bold rounded-xl shadow-xs transition-all flex items-center justify-center gap-2"
-                  >
-                    <span>{isSubmitting ? 'Authenticating...' : 'Sign In with Google'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowGoogleModal(false)}
-                    className="py-2.5 px-4 bg-surface hover:bg-surface-subtle text-text-secondary border border-surface-border font-semibold rounded-xl"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
       </main>
     </div>
   );

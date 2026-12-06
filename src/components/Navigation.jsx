@@ -1,15 +1,52 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
-  Menu, X, Home, Folder, FileText, Receipt, Bell, Settings, 
-  Key, LogOut, Shield, ChevronRight, User, Building, Gavel, ShieldAlert
+  Menu, X, Home, Folder, FileText, Receipt, Bell,
+  Key, LogOut, Shield, ChevronRight, User, Building, Gavel, ShieldAlert, ClipboardCheck, Clock3, Globe
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { SCREEN_METADATA } from '../lib/navigationRouter';
 
 export function PublicHeader({ onNavigate }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [lang, setLang] = useState(() => {
+    try {
+      return localStorage.getItem('nyaayos_lang') === 'hi' ? 'hi' : 'en';
+    } catch {
+      return 'en';
+    }
+  });
+
+  const selectLanguage = (next) => {
+    setLang(next);
+    setLangMenuOpen(false);
+    try {
+      localStorage.setItem('nyaayos_lang', next);
+      window.dispatchEvent(new CustomEvent('nyaayos:lang-change', { detail: next }));
+    } catch { /* ignore storage restrictions */ }
+  };
+
+  useEffect(() => {
+    if (!mobileMenuOpen && !langMenuOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setMobileMenuOpen(false);
+        setLangMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen, langMenuOpen]);
 
   return (
     <header className="sticky top-0 w-full z-40 bg-surface/95 backdrop-blur-md border-b border-surface-border shadow-xs">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-brand-primary focus:text-white focus:text-xs focus:font-bold"
+      >
+        Skip to main content
+      </a>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         {/* Brand */}
         <div className="flex items-center gap-3">
           <button 
@@ -21,46 +58,110 @@ export function PublicHeader({ onNavigate }) {
               Rajasthan
             </span>
           </button>
-          <span className="hidden sm:inline-flex items-center gap-1.5 text-xs bg-surface-subtle text-brand-secondary px-3 py-1 rounded-full border border-surface-border font-medium">
-            <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
-            Serving Rajasthan
+          <span className="hidden lg:inline-flex items-center gap-1.5 text-xs bg-amber-50 text-amber-900 px-3 py-1 rounded-full border border-amber-200 font-medium">
+            <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+            Rajasthan Pilot &bull; Not Open Yet
           </span>
         </div>
 
         {/* Desktop Nav */}
-        <nav className="hidden md:flex items-center gap-6 text-xs font-semibold text-text-secondary">
+        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-5 text-xs font-semibold text-text-secondary">
           <button 
             onClick={() => onNavigate('screen-1-homepage')} 
             className="text-brand-primary font-bold hover:text-brand-dark transition-colors"
           >
-            Home
+            {lang === 'hi' ? 'होम' : 'Home'}
           </button>
-          <a href="#modules" className="hover:text-text-primary transition-colors">Products</a>
-          <a href="#how-it-works" className="hover:text-text-primary transition-colors">How It Works</a>
-          <a href="#two-sides" className="hover:text-text-primary transition-colors">For Both Parties</a>
+          <a href="#how-it-works" onClick={() => onNavigate('screen-1-homepage')} className="hover:text-text-primary transition-colors">
+            {lang === 'hi' ? 'यह कैसे काम करता है' : 'How it works'}
+          </a>
+          <a href="#two-sides" onClick={() => onNavigate('screen-1-homepage')} className="hover:text-text-primary transition-colors">
+            {lang === 'hi' ? 'किरायेदारों के लिए' : 'For tenants'}
+          </a>
+          <a href="#two-sides" onClick={() => onNavigate('screen-1-homepage')} className="hover:text-text-primary transition-colors">
+            {lang === 'hi' ? 'मकान मालिकों के लिए' : 'For landlords'}
+          </a>
+          <a href="#help" onClick={() => onNavigate('screen-1-homepage')} className="hover:text-text-primary transition-colors">
+            {lang === 'hi' ? 'सहायता' : 'Help'}
+          </a>
         </nav>
 
-        {/* CTA Buttons */}
-        <div className="flex items-center gap-2 sm:gap-3">
+        {/* CTA & Language Preview Dropdown */}
+        <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setLangMenuOpen((open) => !open)}
+              aria-haspopup="menu"
+              aria-expanded={langMenuOpen}
+              aria-label="Language preview options"
+              className="btn-tactile inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-surface-border bg-surface-subtle hover:bg-surface text-xs font-bold text-text-primary"
+            >
+              <span aria-hidden="true">{lang === 'en' ? '🇬🇧' : '🇮🇳'}</span>
+              <span>{lang === 'en' ? 'English' : 'हिन्दी'}</span>
+            </button>
+            {langMenuOpen && (
+              <div
+                role="menu"
+                aria-label="Hero language preview"
+                className="absolute right-0 mt-2 w-52 rounded-xl bg-surface border border-surface-border shadow-elevated p-1.5 z-50 text-xs"
+              >
+                <div className="px-2.5 py-1.5 text-[10px] font-semibold text-text-secondary border-b border-surface-border mb-1">
+                  Hero language preview (full site translation pending)
+                </div>
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={lang === 'en'}
+                  onClick={() => selectLanguage('en')}
+                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left font-semibold transition-colors ${
+                    lang === 'en' ? 'bg-brand-light text-brand-primary' : 'text-text-primary hover:bg-surface-subtle'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <span aria-hidden="true">🇬🇧</span>
+                    <span>English</span>
+                  </span>
+                  {lang === 'en' && <span className="text-[10px] font-bold">Active</span>}
+                </button>
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={lang === 'hi'}
+                  onClick={() => selectLanguage('hi')}
+                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-left font-semibold transition-colors ${
+                    lang === 'hi' ? 'bg-brand-light text-brand-primary' : 'text-text-primary hover:bg-surface-subtle'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <span aria-hidden="true">🇮🇳</span>
+                    <span>हिन्दी</span>
+                  </span>
+                  {lang === 'hi' && <span className="text-[10px] font-bold">सक्रिय</span>}
+                </button>
+              </div>
+            )}
+          </div>
           <button
             onClick={() => onNavigate('screen-2-signin')}
-            className="text-xs font-semibold text-text-primary hover:text-brand-primary hover:bg-surface-subtle px-3.5 py-2 rounded-xl transition-all active:scale-[0.98]"
+            className="btn-tactile text-xs font-semibold text-text-primary hover:text-brand-primary hover:bg-surface-subtle px-3 py-2 rounded-xl"
           >
-            Sign In
+            {lang === 'hi' ? 'साइन इन' : 'Sign In'}
           </button>
           <button
-            onClick={() => onNavigate('screen-4-tenant-dashboard')}
-            className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-primary hover:bg-brand-dark text-white text-xs font-bold shadow-xs hover:shadow-sm transition-all active:scale-[0.98]"
+            onClick={() => onNavigate('screen-3-register')}
+            className="btn-tactile hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-primary hover:bg-brand-dark text-white text-xs font-bold shadow-xs hover:shadow-sm"
           >
-            <span>Access Workspace</span>
-            <ChevronRight className="w-3.5 h-3.5" />
+            <span>{lang === 'hi' ? 'शुरू करें' : 'Get Started'}</span>
+            <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
 
           {/* Mobile hamburger */}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="md:hidden p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-surface-subtle focus:outline-none transition-colors"
+            className="md:hidden p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-surface-subtle transition-colors"
             aria-label="Toggle menu"
+            aria-expanded={mobileMenuOpen}
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -69,10 +170,10 @@ export function PublicHeader({ onNavigate }) {
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-surface border-b border-surface-border px-4 py-4 space-y-3 text-xs animate-in fade-in slide-in-from-top-2 duration-150">
-          <div className="text-[11px] text-brand-secondary font-semibold bg-surface-subtle p-2.5 rounded-xl flex items-center gap-2 border border-surface-border">
-            <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
-            Serving Rajasthan (Jaipur, Jodhpur, Udaipur, Kota)
+        <div className="md:hidden bg-surface border-b border-surface-border px-4 py-4 space-y-3 text-xs">
+          <div className="text-[11px] text-amber-900 font-semibold bg-amber-50 p-2.5 rounded-xl flex items-center gap-2 border border-amber-200">
+            <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+            Rajasthan Pilot &bull; Not Open Yet (Jaipur, Jodhpur, Udaipur, Kota)
           </div>
           <button
             onClick={() => { onNavigate('screen-1-homepage'); setMobileMenuOpen(false); }}
@@ -80,18 +181,27 @@ export function PublicHeader({ onNavigate }) {
           >
             Home
           </button>
-          <button
-            onClick={() => { onNavigate('screen-4-tenant-dashboard'); setMobileMenuOpen(false); }}
+          <a
+            href="#how-it-works"
+            onClick={() => { onNavigate('screen-1-homepage'); setMobileMenuOpen(false); }}
             className="block w-full text-left text-text-primary font-medium py-2 px-1 hover:bg-surface-subtle rounded-lg"
           >
-            Tenant Dashboard
-          </button>
-          <button
-            onClick={() => { onNavigate('screen-5-landlord-dashboard'); setMobileMenuOpen(false); }}
+            How it works
+          </a>
+          <a
+            href="#two-sides"
+            onClick={() => { onNavigate('screen-1-homepage'); setMobileMenuOpen(false); }}
             className="block w-full text-left text-text-primary font-medium py-2 px-1 hover:bg-surface-subtle rounded-lg"
           >
-            Landlord Dashboard
-          </button>
+            For tenants &amp; landlords
+          </a>
+          <a
+            href="#help"
+            onClick={() => { onNavigate('screen-1-homepage'); setMobileMenuOpen(false); }}
+            className="block w-full text-left text-text-primary font-medium py-2 px-1 hover:bg-surface-subtle rounded-lg"
+          >
+            Help &amp; Regulatory Notice
+          </a>
           <div className="pt-2 border-t border-surface-border flex gap-2">
             <button
               onClick={() => { onNavigate('screen-2-signin'); setMobileMenuOpen(false); }}
@@ -103,7 +213,7 @@ export function PublicHeader({ onNavigate }) {
               onClick={() => { onNavigate('screen-3-register'); setMobileMenuOpen(false); }}
               className="flex-1 py-2.5 text-center font-bold text-white bg-brand-primary hover:bg-brand-dark rounded-xl shadow-xs active:scale-[0.98] transition-all"
             >
-              Create Account
+              Get Started
             </button>
           </div>
         </div>
@@ -112,8 +222,21 @@ export function PublicHeader({ onNavigate }) {
   );
 }
 
-export function AppSidebar({ currentScreen, onNavigate, currentRole, onSwitchRole }) {
+export function AppSidebar({ currentScreen, onNavigate, currentRole }) {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const { currentUser, signOut } = useAuth() || {};
+  const displayName = currentUser?.displayName || (currentRole === 'landlord' ? 'Property Owner' : currentRole === 'advocate' ? 'Verified Advocate' : currentRole === 'admin' ? 'Portal Administrator' : 'Tenant User');
+  const initials = displayName.split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase() || 'NY';
+  const currentMeta = SCREEN_METADATA[currentScreen] || { title: 'Workspace', section: 'NyaayOS' };
+
+  useEffect(() => {
+    if (!mobileDrawerOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setMobileDrawerOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileDrawerOpen]);
 
   const navItems = currentRole === 'tenant' ? [
     { id: 'screen-4-tenant-dashboard', label: 'Overview', icon: Home },
@@ -122,6 +245,10 @@ export function AppSidebar({ currentScreen, onNavigate, currentRole, onSwitchRol
     { id: 'screen-10-agreement-workspace', label: 'Agreement Workspace', icon: FileText },
     { id: 'screen-12-rent-records', label: 'Rent Records Ledger', icon: Receipt },
     { id: 'screen-14-notifications', label: 'Notifications', icon: Bell },
+    { id: 'screen-17-condition-report', label: 'Condition Reports', icon: ClipboardCheck },
+    { id: 'screen-18-deposit-clock', label: 'Deposit Reminder', icon: Clock3 },
+    { id: 'screen-20-legal-mediation', label: 'Legal & Mediation', icon: Gavel },
+    { id: 'screen-19-privacy-data', label: 'Privacy & Data', icon: Shield },
   ] : currentRole === 'landlord' ? [
     { id: 'screen-5-landlord-dashboard', label: 'Properties & Tenancies', icon: Building },
     { id: 'screen-6-property-details', label: 'Register Property', icon: Home },
@@ -129,15 +256,22 @@ export function AppSidebar({ currentScreen, onNavigate, currentRole, onSwitchRol
     { id: 'screen-12-rent-records', label: 'Rent Collection Ledger', icon: Receipt },
     { id: 'screen-13-collaboration', label: 'Invitations & Access', icon: User },
     { id: 'screen-14-notifications', label: 'Notifications', icon: Bell },
+    { id: 'screen-17-condition-report', label: 'Condition Reports', icon: ClipboardCheck },
+    { id: 'screen-18-deposit-clock', label: 'Deposit Reminder', icon: Clock3 },
+    { id: 'screen-20-legal-mediation', label: 'Legal & Mediation', icon: Gavel },
+    { id: 'screen-19-privacy-data', label: 'Privacy & Data', icon: Shield },
   ] : currentRole === 'advocate' ? [
     { id: 'screen-11-advocate-workspace', label: 'Review Queue', icon: Gavel },
     { id: 'screen-10-agreement-workspace', label: 'Agreement Inspector', icon: FileText },
     { id: 'screen-9-document-vault', label: 'Case Dossiers', icon: Folder },
+    { id: 'screen-20-legal-mediation', label: 'Mediation & Notices', icon: FileText },
     { id: 'screen-14-notifications', label: 'Notifications', icon: Bell },
+    { id: 'screen-19-privacy-data', label: 'Privacy & Data', icon: Shield },
   ] : [
     { id: 'screen-15-admin', label: 'Admin Governance', icon: ShieldAlert },
     { id: 'screen-11-advocate-workspace', label: 'Advocate Vetting', icon: Gavel },
     { id: 'screen-14-notifications', label: 'Notifications', icon: Bell },
+    { id: 'screen-19-privacy-data', label: 'Privacy & Data', icon: Shield },
   ];
 
   return (
@@ -146,12 +280,17 @@ export function AppSidebar({ currentScreen, onNavigate, currentRole, onSwitchRol
       <div className="md:hidden sticky top-0 z-30 bg-surface/95 backdrop-blur-md border-b border-surface-border px-4 py-3 flex items-center justify-between shadow-2xs">
         <button
           onClick={() => setMobileDrawerOpen(true)}
+          aria-label="Open workspace navigation"
+          aria-expanded={mobileDrawerOpen}
           className="p-1.5 rounded-xl border border-surface-border text-text-primary hover:bg-surface-subtle active:scale-[0.98] transition-all"
         >
           <Menu className="w-5 h-5" />
         </button>
-        <span className="font-serif font-bold text-sm text-brand-primary">NyaayOS Tenancy</span>
-        <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 bg-brand-light text-brand-primary rounded-full border border-brand-primary/20 capitalize">
+        <div className="text-center min-w-0 px-2">
+          <span className="font-serif font-bold text-sm text-brand-primary block truncate">{currentMeta.title}</span>
+          <span className="text-[10px] text-text-secondary block truncate">{currentMeta.section}</span>
+        </div>
+        <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 bg-brand-light text-brand-primary rounded-full border border-brand-primary/20 capitalize shrink-0">
           {currentRole}
         </span>
       </div>
@@ -172,20 +311,26 @@ export function AppSidebar({ currentScreen, onNavigate, currentRole, onSwitchRol
           {/* User info card with concentric radius */}
           <div className="bg-surface-subtle/90 p-3 rounded-2xl border border-surface-border flex items-center gap-3 shadow-2xs">
             <div className="w-9 h-9 rounded-xl bg-brand-primary text-white flex items-center justify-center font-bold text-xs shadow-xs shrink-0">
-              {currentRole === 'tenant' ? 'AS' : currentRole === 'landlord' ? 'RM' : currentRole === 'advocate' ? 'RS' : 'AD'}
+              {initials}
             </div>
             <div className="overflow-hidden min-w-0">
               <span className="font-bold text-xs text-text-primary block truncate">
-                {currentRole === 'tenant' ? 'Arjun Sharma' : currentRole === 'landlord' ? 'Ramesh Mehta' : currentRole === 'advocate' ? 'Adv. Rajeshwar Singh' : 'Portal Administrator'}
+                {displayName}
               </span>
               <span className="text-[10px] text-brand-secondary block truncate capitalize font-medium">
-                {currentRole} &bull; Jaipur Jurisdiction
+                {currentRole} &bull; {currentUser?.jurisdiction || 'Rajasthan'}
               </span>
             </div>
           </div>
 
+          {/* Current location indicator */}
+          <div className="px-2.5 py-1.5 rounded-lg bg-surface-subtle border border-surface-border text-[11px]">
+            <span className="text-text-secondary block text-[10px] uppercase tracking-wider font-semibold">{currentMeta.section}</span>
+            <span className="font-bold text-text-primary">{currentMeta.title}</span>
+          </div>
+
           {/* Nav links with active pill and hover transition */}
-          <nav className="space-y-1 text-xs">
+          <nav aria-label="Workspace navigation" className="space-y-1 text-xs">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = currentScreen === item.id;
@@ -193,13 +338,14 @@ export function AppSidebar({ currentScreen, onNavigate, currentRole, onSwitchRol
                 <button
                   key={item.id}
                   onClick={() => onNavigate(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
                   className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-left transition-all duration-150 active:scale-[0.98] ${
                     isActive
                       ? 'bg-brand-light text-brand-primary font-bold shadow-2xs border border-brand-primary/20'
                       : 'text-text-secondary hover:bg-surface-subtle hover:text-text-primary'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-brand-primary' : 'text-text-secondary'}`} />
+                  <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-brand-primary' : 'text-text-secondary'}`} aria-hidden="true" />
                   <span>{item.label}</span>
                 </button>
               );
@@ -214,11 +360,14 @@ export function AppSidebar({ currentScreen, onNavigate, currentRole, onSwitchRol
             Rajasthan Rent Control Act, 2001
           </div>
           <button
-            onClick={() => onNavigate('screen-1-homepage')}
+            onClick={async () => {
+              if (signOut) await signOut();
+              onNavigate('screen-1-homepage');
+            }}
             className="w-full py-2 text-xs text-text-secondary hover:text-red-700 hover:bg-red-50/60 rounded-xl px-2.5 flex items-center gap-2 font-medium transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" /> 
-            <span>Exit to Public Portal</span>
+            <span>Sign Out &amp; Exit</span>
           </button>
         </div>
       </aside>
@@ -237,36 +386,15 @@ export function AppSidebar({ currentScreen, onNavigate, currentRole, onSwitchRol
                 </div>
                 <button 
                   onClick={() => setMobileDrawerOpen(false)} 
-                  className="p-1 rounded-lg text-text-secondary hover:bg-surface-subtle"
+                  aria-label="Close navigation menu"
+                  className="p-1.5 rounded-lg text-text-secondary hover:bg-surface-subtle"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              {/* Mobile Role Switcher */}
-              <div className="space-y-1.5">
-                <span className="text-[10px] uppercase font-bold text-text-secondary tracking-wider block">
-                  Switch Active Portal Role
-                </span>
-                <div className="grid grid-cols-2 gap-1.5 text-xs">
-                  {['tenant', 'landlord', 'advocate', 'admin'].map((r) => (
-                    <button
-                      key={r}
-                      onClick={() => { onSwitchRole(r); setMobileDrawerOpen(false); }}
-                      className={`py-2 px-2.5 rounded-xl text-center capitalize font-semibold transition-all active:scale-[0.98] ${
-                        currentRole === r 
-                          ? 'bg-brand-primary text-white shadow-xs font-bold' 
-                          : 'bg-surface-subtle text-text-secondary hover:bg-surface-border'
-                      }`}
-                    >
-                      {r}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               {/* Nav links */}
-              <nav className="space-y-1 text-xs">
+              <nav aria-label="Mobile workspace navigation" className="space-y-1 text-xs">
                 {navItems.map((item) => {
                   const Icon = item.icon;
                   const isActive = currentScreen === item.id;
@@ -274,13 +402,14 @@ export function AppSidebar({ currentScreen, onNavigate, currentRole, onSwitchRol
                     <button
                       key={item.id}
                       onClick={() => { onNavigate(item.id); setMobileDrawerOpen(false); }}
+                      aria-current={isActive ? 'page' : undefined}
                       className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-left transition-all active:scale-[0.98] ${
                         isActive 
                           ? 'bg-brand-light text-brand-primary font-bold border border-brand-primary/20' 
                           : 'text-text-primary hover:bg-surface-subtle'
                       }`}
                     >
-                      <Icon className="w-4 h-4" />
+                      <Icon className="w-4 h-4" aria-hidden="true" />
                       <span>{item.label}</span>
                     </button>
                   );

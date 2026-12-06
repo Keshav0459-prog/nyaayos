@@ -16,6 +16,7 @@ import {
 import { MOCK_DATA } from '../data/mockData.js';
 import { auditService } from './auditService.js';
 import { notificationService } from './notificationService.js';
+import { apiRequest } from './apiClient.js';
 
 const LOCAL_STORAGE_KEY = 'nyaayos_rent_records';
 
@@ -79,7 +80,7 @@ export const rentRecordService = {
   },
 
   /**
-   * Log a self-reported payment entry (Non-escrow mutual record).
+   * Log a self-reported payment entry for shared record-keeping.
    * Persists canonical tenantId, landlordId, and recordedByUid matching rules.
    */
   async recordPayment(payload) {
@@ -98,17 +99,34 @@ export const rentRecordService = {
       recordedByUid: tenantId,
       period: payload.period || 'Current Month',
       dueDate: payload.dueDate || '05th of Month',
-      amountPaid: Number(payload.amountPaid || payload.amount) || 18500,
-      amount: Number(payload.amountPaid || payload.amount) || 18500,
+      amountPaise: Math.round((Number(payload.amountPaid || payload.amount) || 18500) * 100),
       datePaid: payload.datePaid || new Date().toISOString().split('T')[0],
       mode: payload.mode || 'UPI',
       reference: payload.reference || ('UPI' + Math.floor(1000000000 + Math.random() * 9000000000)),
+      notes: payload.notes || '',
       status: 'recorded_by_tenant',
       acknowledgedByUid: null,
-      receiptFile: payload.receiptFile || null,
-      nonEscrowNotice: 'Non-escrow mutual record-keeping entry. NyaayOS does not process, intermediate, or hold customer funds.',
+      consentAccepted: payload.consentAccepted === true,
+      recordNotice: 'Self-reported entry. NyaayOS does not verify or transfer payments.',
       createdAt: new Date().toISOString()
     };
+
+    if (typeof window !== 'undefined') {
+      const result = await apiRequest('/api/rentRecords', {
+        method: 'POST',
+        body: JSON.stringify({
+          tenancyId: newEntry.tenancyId,
+          month: newEntry.period,
+          amountPaise: newEntry.amountPaise,
+          paymentDate: newEntry.datePaid,
+          paymentMethod: newEntry.mode,
+          transactionRef: newEntry.reference,
+          notes: newEntry.notes || '',
+          consentAccepted: newEntry.consentAccepted
+        })
+      });
+      return { ...result.record, period: result.record.month, datePaid: result.record.paymentDate, mode: result.record.paymentMethod, recordNotice: newEntry.recordNotice };
+    }
 
     if (isFirebaseConfigured && db) {
       try {
@@ -157,7 +175,7 @@ export const rentRecordService = {
       targetId: newEntry.id,
       details: {
         period: newEntry.period,
-        amount: newEntry.amountPaid,
+        amountPaise: newEntry.amountPaise,
         tenancyId: newEntry.tenancyId
       }
     });

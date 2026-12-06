@@ -34,7 +34,6 @@ function walk(relativeDir) {
   return fs.readdirSync(absolute, { withFileTypes: true }).flatMap(entry => {
     if (entry.isDirectory() && SKIP_NAMES.has(entry.name)) return [];
     const rel = `${normalizedDir}/${entry.name}`;
-    const full = path.join(ROOT, rel.replaceAll('/', path.sep));
     return entry.isDirectory() ? walk(rel) : TEXT_EXTENSIONS.has(path.extname(entry.name).toLowerCase()) ? [rel] : [];
   });
 }

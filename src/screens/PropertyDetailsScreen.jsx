@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Building, Upload, Check, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Building, Check, AlertCircle } from 'lucide-react';
 import { AppSidebar } from '../components/Navigation';
 import { propertyService } from '../services/propertyService';
 import { useAuth } from '../context/AuthContext';
@@ -185,18 +185,10 @@ export default function PropertyDetailsScreen({ onNavigate, currentRole, onSwitc
             </div>
 
             <div className="p-4 bg-surface-subtle rounded-xl border border-surface-border space-y-2">
-              <span className="font-bold text-text-primary block">Property Title Deed / Municipal Receipt</span>
+                <span className="font-bold text-text-primary block">Ownership evidence</span>
               <p className="text-[11px] text-text-secondary leading-relaxed">
-                Attach proof of ownership (registered sale deed, property tax receipt, or allotment letter) for private document verification.
+                Ownership evidence upload and verification are not available in this pilot build. Do not treat property details as verified ownership.
               </p>
-              <button
-                type="button"
-                onClick={() => alert('Proof document attached successfully.')}
-                className="px-3.5 py-1.5 bg-surface border border-surface-border rounded text-text-primary font-medium hover:bg-surface-subtle flex items-center gap-1.5 shadow-2xs"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                <span>Attach Proof Document</span>
-              </button>
             </div>
 
             <div className="flex items-center justify-end gap-3 pt-4 border-t border-surface-border">

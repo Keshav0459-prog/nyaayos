@@ -1,27 +1,38 @@
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-Add-Type -AssemblyName System.IO.Compression
-$zipPath = 'c:\nyaayos\deploy-payload.zip'
-if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
+param(
+    [string]$RootDir = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path,
+    [string]$OutputZip = (Join-Path $env:TEMP ("nyaayos-payload-$([guid]::NewGuid().ToString('N')).zip"))
+)
 
-$archive = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Create)
-
-# 1. Add dist as html/
-$distBase = 'c:\nyaayos\dist'
-Get-ChildItem -Path $distBase -Recurse | Where-Object { -not $_.PSIsContainer } | ForEach-Object {
-    $relative = $_.FullName.Substring($distBase.Length + 1).Replace('\', '/')
-    $entryName = "html/$relative"
-    [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $_.FullName, $entryName) | Out-Null
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$bundleDir = Join-Path $env:TEMP "nyaayos-deploy-bundle-$([guid]::NewGuid().ToString('N'))"
+$builder = Join-Path $RootDir 'scripts/create-deploy-bundle.cjs'
+$rootFullPath = [System.IO.Path]::GetFullPath($RootDir).TrimEnd([System.IO.Path]::DirectorySeparatorChar)
+$outputFullPath = [System.IO.Path]::GetFullPath($OutputZip)
+$rootPrefix = $rootFullPath + [System.IO.Path]::DirectorySeparatorChar
+if ($outputFullPath.Equals($rootFullPath, [System.StringComparison]::OrdinalIgnoreCase) -or $outputFullPath.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+    throw 'Output archive must be outside the source tree.'
 }
 
-# 2. Add only API source/config files. Never ship local env, database, or uploaded storage.
-$serverBase = 'c:\nyaayos\server'
-$serverFiles = @('server.js', 'db.js', 'auth.js', 'pdfGenerator.js', 'package.json')
-foreach ($name in $serverFiles) {
-    $source = Join-Path $serverBase $name
-    if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "Missing deployment source file: $name" }
-    [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $source, "server/$name") | Out-Null
+if (Test-Path -LiteralPath $outputFullPath) { throw 'Output archive already exists; choose a new path.' }
+& node $builder --root $RootDir --out $bundleDir
+if ($LASTEXITCODE -ne 0) { throw 'Deployment bundle creation failed.' }
+
+try {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::CreateFromDirectory(
+        $bundleDir,
+        $outputFullPath,
+        [System.IO.Compression.CompressionLevel]::Optimal,
+        $false
+    )
+} finally {
+    $tempRoot = [System.IO.Path]::GetFullPath($env:TEMP).TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
+    $resolvedBundle = [System.IO.Path]::GetFullPath($bundleDir)
+    if ($resolvedBundle.StartsWith($tempRoot, [System.StringComparison]::OrdinalIgnoreCase) -and (Split-Path -Leaf $resolvedBundle).StartsWith('nyaayos-deploy-bundle-', [System.StringComparison]::Ordinal)) {
+        Remove-Item -LiteralPath $resolvedBundle -Recurse -Force
+    }
 }
 
-$archive.Dispose()
-Write-Host "Created payload successfully."
-Get-Item $zipPath | Select-Object Name, Length
+Write-Host "Created allowlisted deployment archive."
+Get-Item -LiteralPath $outputFullPath | Select-Object Name, Length

@@ -9,11 +9,46 @@
     background-color: #F7F7F4;
     color: #182321;
     font-family: 'Manrope', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button, a, select, input, textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid #245D51;
+    outline-offset: 2px;
   }
 }
 
 .numeral-tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* Layered multi-stop physical shadows (make-interfaces-feel-better) */
+.shadow-card-modern {
+  box-shadow:
+    0 1px 1px rgba(24, 35, 33, 0.03),
+    0 2px 4px rgba(24, 35, 33, 0.04),
+    0 4px 8px rgba(24, 35, 33, 0.04),
+    0 8px 16px rgba(24, 35, 33, 0.03);
+}
+
+.shadow-elevated {
+  box-shadow:
+    0 1px 2px rgba(24, 35, 33, 0.05),
+    0 4px 8px rgba(24, 35, 33, 0.05),
+    0 12px 24px rgba(24, 35, 33, 0.06),
+    0 20px 40px rgba(24, 35, 33, 0.04);
+}
+
+.btn-tactile {
+  transition: transform 100ms cubic-bezier(0.2, 0, 0, 1), box-shadow 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+.btn-tactile:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 /* Custom scrollbars */

@@ -1,212 +1,72 @@
-import React, { useState } from 'react';
-import { ArrowLeft, Gavel, CheckCircle2, AlertCircle, FileText, Send, Check, ShieldCheck, Scale, Eye } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ArrowLeft, Gavel, RefreshCw, ShieldCheck } from 'lucide-react';
 import { AppSidebar } from '../components/Navigation';
-import { advocateService } from '../services/advocateService';
+import { apiRequest } from '../services/apiClient';
 import { useAuth } from '../context/AuthContext';
 
-export default function AdvocateWorkspaceScreen({ 
-  data = {}, 
-  onNavigate, 
-  currentRole, 
-  onSwitchRole, 
-  onOpenApproveModal,
-  onOpenFilePreview
-}) {
+export default function AdvocateWorkspaceScreen({ onNavigate, currentRole, onSwitchRole }) {
   const { currentUser } = useAuth();
+  const [cases, setCases] = useState([]);
+  const [selectedId, setSelectedId] = useState('');
+  const [notes, setNotes] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
-  const cases = Array.isArray(data?.advocateQueue) && data.advocateQueue.length > 0
-    ? data.advocateQueue
-    : [
-        {
-          id: 'case-jpr-402',
-          tenancyId: 'tenancy-demo-402',
-          premises: 'Flat 402, Royal Palms, C-Scheme, Jaipur',
-          title: 'Flat 402, Royal Palms, C-Scheme, Jaipur',
-          lessor: 'Ramesh Chandra Mehta',
-          landlordName: 'Ramesh Chandra Mehta',
-          lessee: 'Arjun Sharma',
-          tenantName: 'Arjun Sharma',
-          term: '11 Months (01 Feb 2025 – 01 Jan 2026)',
-          status: 'awaiting_review',
-          reviewNotes: 'Standard 11-month residential draft under Rajasthan Rent Control Act 2001.'
-        }
-      ];
+  const loadQueue = useCallback(async () => {
+    const queue = await apiRequest('/api/advocateQueue');
+    setCases(Array.isArray(queue) ? queue : []);
+    setSelectedId(current => current || queue?.[0]?.id || '');
+  }, []);
 
-  const [selectedCase, setSelectedCase] = useState(cases[0]);
-  const [feedback, setFeedback] = useState('');
-  const [legalNotes, setLegalNotes] = useState(
-    'Demo notes only. No advocate review has taken place.'
-  );
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+    loadQueue().catch(reason => { if (!cancelled) setError(reason.message); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [loadQueue]);
 
-  const advocateName = currentUser?.displayName || 'Adv. Rajeshwar Singh';
-  const barRegNo = currentUser?.barRegistrationNo || 'R/1429/2012 (Jaipur)';
-
-  const premisesName = selectedCase?.premises || selectedCase?.title || 'Flat 402, Royal Palms, C-Scheme, Jaipur';
-  const lessorName = selectedCase?.lessor || selectedCase?.landlordName || 'Ramesh Chandra Mehta';
-  const lesseeName = selectedCase?.lessee || selectedCase?.tenantName || 'Arjun Sharma';
-  const leaseTerm = selectedCase?.term || '11 Months Residential Term';
-
-  const handleRequestChanges = async () => {
+  const selected = cases.find(item => item.id === selectedId) || cases[0];
+  const submitReview = async decision => {
+    if (!selected) return;
+    setSaving(true); setError(''); setNotice('');
     try {
-      if (selectedCase?.id) {
-        await advocateService.requestChanges(selectedCase.id, legalNotes);
-      }
-      setFeedback('Changes and legal annotations sent to draft author.');
-      setTimeout(() => setFeedback(''), 4000);
-    } catch (err) {
-      alert('Unable to request changes: ' + err.message);
-    }
+      const result = await apiRequest('/api/advocateQueue/review', {
+        method: 'POST',
+        body: JSON.stringify({ caseId: selected.id, decision, advocateNotes: notes.trim() })
+      });
+      setNotice(result.message);
+      setNotes('');
+      await loadQueue();
+    } catch (reason) { setError(reason.message || 'The review could not be recorded.'); }
+    finally { setSaving(false); }
   };
 
-  const handleApproveCase = async () => {
-    try {
-      const caseId = selectedCase?.id || selectedCase?.tenancyId || 'case-jpr-402';
-      await advocateService.approveCase(caseId, {
-        uid: currentUser?.uid || 'demo-advocate-rajeshwar',
-        name: advocateName,
-        barReg: barRegNo
-      }, legalNotes);
-      setFeedback('Demo only: this sample was marked reviewed in the local preview. No advocate approval was issued.');
-      setTimeout(() => setFeedback(''), 4000);
-    } catch (err) {
-      alert('Unable to approve: ' + err.message);
-    }
-  };
-
-  return (
-    <div className="w-full bg-canvas min-h-screen flex flex-col md:flex-row">
-      <AppSidebar 
-        currentScreen="screen-11-advocate-workspace" 
-        onNavigate={onNavigate} 
-        currentRole={currentRole} 
-        onSwitchRole={onSwitchRole} 
-      />
-
-      <main className="flex-1 p-4 sm:p-6 md:p-8 space-y-6 max-w-5xl w-full">
-        <div className="bg-surface rounded-2xl shadow-sm border border-surface-border p-6 sm:p-8 space-y-6">
-          {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-surface-border">
-            <div className="flex items-center gap-3">
-              <button 
-                onClick={() => onNavigate('screen-4-tenant-dashboard')} 
-                className="p-1.5 rounded-lg hover:bg-surface-subtle text-text-secondary"
-                aria-label="Back to tenant dashboard"
-              >
-                <ArrowLeft className="w-5 h-5" aria-hidden="true" />
-              </button>
-              <div>
-                <div className="flex items-center gap-2">
-                  <Gavel className="w-5 h-5 text-brand-primary" aria-hidden="true" />
-                  <h1 className="font-serif text-2xl font-bold text-text-primary">Advocate Review Workspace</h1>
-                </div>
-                <p className="text-xs text-text-secondary mt-0.5">Demo review queue · No advocate verification is connected</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <div className="text-right text-xs">
-                <span className="font-bold text-text-primary block">{advocateName}</span>
-                <span className="text-[11px] text-brand-secondary font-semibold">Bar Reg: {barRegNo}</span>
-              </div>
-              <div className="w-9 h-9 rounded-full bg-brand-light text-brand-primary flex items-center justify-center font-bold text-xs">
-                {advocateName.split(' ').map(n => n[0]).slice(0, 2).join('')}
-              </div>
-            </div>
-          </div>
-
-          {feedback && (
-            <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl flex items-center gap-2">
-              <Check className="w-4 h-4 text-emerald-600" aria-hidden="true" />
-              <span>{feedback}</span>
-            </div>
-          )}
-
-          {/* Active Assigned Case Card */}
-          <div className="bg-surface-subtle p-5 rounded-2xl border border-surface-border shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
-            <div>
-              <span className="text-[10px] font-bold uppercase text-brand-secondary tracking-wider block">Assigned Tenancy Case</span>
-              <h3 className="font-serif text-xl font-bold text-text-primary mt-0.5">{premisesName}</h3>
-              <p className="text-text-secondary mt-1">Lessor: <strong className="text-text-primary">{lessorName}</strong> • Lessee: <strong className="text-text-primary">{lesseeName}</strong> • {leaseTerm}</p>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <button
-                onClick={handleRequestChanges}
-                className="px-4 py-2.5 bg-surface hover:bg-surface-subtle border border-surface-border text-text-primary rounded-xl font-semibold active:scale-[0.98] transition-all shadow-2xs"
-              >
-                Request Changes
-              </button>
-              <button
-                onClick={handleApproveCase}
-                className="px-4 py-2.5 bg-brand-primary hover:bg-brand-dark text-white rounded-xl font-semibold shadow-xs flex items-center gap-2 active:scale-[0.98] transition-all"
-              >
-                <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                <span>Approve for Delivery</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Human Verification Standard Banner */}
-          <div className="p-4 bg-brand-light/80 rounded-2xl border border-brand-primary/20 flex items-start gap-3 text-xs text-brand-primary">
-            <ShieldCheck className="w-5 h-5 shrink-0 mt-0.5 text-brand-primary" aria-hidden="true" />
-            <p className="leading-relaxed">
-              <strong>Demo workspace:</strong> This sample queue is not reviewed by an enrolled advocate. Buttons only change local example data; no approval is issued.
-            </p>
-          </div>
-
-          {/* Clause Inspection List */}
-          <div className="space-y-3.5 text-xs">
-            <h3 className="font-bold text-xs uppercase tracking-wider text-text-primary">Clause Inspection &amp; Legal Annotation</h3>
-
-            <div className="p-4.5 bg-surface rounded-2xl border border-surface-border shadow-2xs space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-text-primary text-xs">Clause 1: Demised Premises Identification</span>
-                <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1 text-[10px]">
-                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> Example
-                </span>
-              </div>
-              <p className="text-text-secondary leading-relaxed">
-                Example address shown for layout preview. No property or municipal verification has taken place.
-              </p>
-            </div>
-
-            <div className="p-4.5 bg-surface rounded-2xl border border-surface-border shadow-2xs space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-text-primary text-xs">Clause 2: Duration, Renewal &amp; Notice</span>
-                <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1 text-[10px]">
-                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> Example
-                </span>
-              </div>
-              <p className="text-text-secondary leading-relaxed">
-                Duration set to exactly 11 months under the Rajasthan Rent Control Act 2001, avoiding mandatory registration requirements while establishing clear notice parameters.
-              </p>
-            </div>
-
-            <div className="p-4.5 bg-surface rounded-2xl border border-surface-border shadow-2xs space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-text-primary text-xs">Clause 3: Rent, Security Deposit &amp; Charges</span>
-                <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1 text-[10px]">
-                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> Example
-                </span>
-              </div>
-              <p className="text-text-secondary leading-relaxed">
-                Monthly rent recorded accurately. Security deposit non-escrow disclaimer present. Payment due 5th of each month via direct bank transfer or UPI.
-              </p>
-            </div>
-          </div>
-
-          {/* Counsel Notes */}
-          <div className="space-y-2 text-xs">
-            <label className="block font-bold text-text-primary">Advocate Review Notes &amp; Legal Endorsement</label>
-            <textarea
-              rows={3}
-              value={legalNotes}
-              onChange={(e) => setLegalNotes(e.target.value)}
-              className="w-full p-3 rounded-xl border border-surface-border bg-surface-subtle focus:bg-surface focus:ring-1 focus:ring-brand-primary focus:outline-none"
-            />
-          </div>
-        </div>
-      </main>
-    </div>
-  );
+  const tenancy = selected?.tenancy || {};
+  return <div className="w-full bg-canvas min-h-screen flex flex-col md:flex-row">
+    <AppSidebar currentScreen="screen-11-advocate-workspace" onNavigate={onNavigate} currentRole={currentRole} onSwitchRole={onSwitchRole} />
+    <main className="flex-1 p-4 sm:p-6 md:p-8 space-y-5 max-w-5xl w-full">
+      <header className="flex items-center gap-3">
+        <button onClick={() => onNavigate('screen-4-tenant-dashboard')} aria-label="Back to workspace" className="p-2 rounded-lg hover:bg-surface-subtle"><ArrowLeft className="h-5 w-5" /></button>
+        <div><h1 className="inline-flex items-center gap-2 font-serif text-2xl font-bold"><Gavel className="h-5 w-5" />Assigned advocate reviews</h1><p className="text-sm text-text-secondary">Cases are visible only to the verified advocate assigned to them.</p></div>
+        <button onClick={() => loadQueue().catch(reason => setError(reason.message))} aria-label="Refresh review queue" className="ml-auto p-2 rounded-lg hover:bg-surface-subtle"><RefreshCw className="h-4 w-4" /></button>
+      </header>
+      {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+      {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
+      {loading ? <p role="status">Loading assigned cases…</p> : cases.length === 0 ? <section className="rounded-xl border bg-white p-6"><h2 className="font-semibold">No assigned cases</h2><p className="mt-2 text-sm text-text-secondary">Cases appear here only after an administrator verifies your advocate account and assigns a tenancy.</p></section> : <div className="grid gap-5 lg:grid-cols-[minmax(15rem,0.7fr)_minmax(0,1.3fr)]">
+        <nav aria-label="Assigned cases" className="space-y-2">{cases.map(item => <button key={item.id} onClick={() => { setSelectedId(item.id); setNotes(''); }} className={`w-full rounded-xl border p-3 text-left ${selected?.id === item.id ? 'border-brand-primary bg-brand-light/40' : 'bg-white'}`}><strong className="block text-sm">{item.title || item.tenancy?.propertyName || 'Tenancy case'}</strong><span className="text-xs text-text-secondary">{item.tenancy?.city || item.tenancyId} · {item.status}</span></button>)}</nav>
+        <section className="rounded-xl border bg-white p-5 space-y-4">
+          <div><h2 className="font-serif text-xl font-bold">{tenancy.propertyName || selected.title || 'Assigned tenancy'}</h2><p className="text-sm text-text-secondary">{tenancy.propertyAddress || 'Address not recorded'} · {tenancy.city || 'City not recorded'}</p></div>
+          <dl className="grid gap-3 text-sm sm:grid-cols-2"><div><dt className="text-text-secondary">Landlord</dt><dd>{tenancy.landlordName || selected.landlordName || 'Not provided'}</dd><dd>{tenancy.landlordEmail || 'Email not provided'}</dd></div><div><dt className="text-text-secondary">Tenant</dt><dd>{tenancy.tenantName || selected.tenantName || 'Not provided'}</dd><dd>{tenancy.tenantEmail || 'Email not provided'}</dd></div><div><dt className="text-text-secondary">Monthly rent, recorded</dt><dd>{Number.isSafeInteger(tenancy.monthlyRentPaise) ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(tenancy.monthlyRentPaise / 100) : 'Not recorded'}</dd></div><div><dt className="text-text-secondary">Tenancy status</dt><dd>{tenancy.status || 'Not recorded'}</dd></div></dl>
+          <label className="block text-sm font-medium">Review notes<textarea maxLength={4000} rows={6} className="mt-1 block w-full rounded-lg border p-3" value={notes} onChange={event => setNotes(event.target.value)} placeholder="Record factual review notes or the changes requested." /></label>
+          <div className="flex flex-wrap gap-2"><button disabled={saving || selected.status === 'review_recorded' || selected.status === 'changes_requested'} onClick={() => submitReview('reviewed')} className="rounded-lg bg-brand-primary px-4 py-2 text-white disabled:opacity-50">Record review</button><button disabled={saving || !notes.trim()} onClick={() => submitReview('changes_requested')} className="rounded-lg border px-4 py-2 disabled:opacity-50">Request changes</button></div>
+          <p className="flex items-start gap-2 rounded-lg bg-surface-subtle p-3 text-xs text-text-secondary"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />This records a review action and note. It does not verify identity, certify legal validity, or determine enforceability.</p>
+          <p className="text-xs text-text-secondary">Signed in as {currentUser?.displayName || 'verified advocate'}.</p>
+        </section>
+      </div>}
+    </main>
+  </div>;
 }
-
-

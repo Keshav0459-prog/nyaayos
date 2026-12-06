@@ -19,8 +19,8 @@ There are no Firestore collections or Firestore security rules in this repositor
 | `advocate_queue` | assigned review cases and approval status | GET `/api/advocateQueue`, POST `/api/advocateQueue/approve` | Current: verified advocate role required, queue filtered to assigned cases; offline role provisioning is provided by `scripts/grant-role.cjs`. |
 | `audit_logs` | actor, action, target, details | POST `/api/recordAuditEvent` | Current: client endpoint denied; registration audit is server-written. |
 | `consent_records` | user, purpose, policy version, accept/withdraw timestamps | `/api/auth/register`, document upload, `/api/me/consents` | Current: signup/upload require a consent flag; user can inspect and withdraw an active purpose through the API. |
-| `condition_reports`, `condition_items`, `condition_evidence`, `condition_otps` | shared move-in/out condition snapshots and confirmations | `/api/condition-reports*` | Current: tenancy-party access, hashed five-minute demo OTPs with three attempts, immutable evidence references, locked after both party confirmations. OTP delivery is not configured in production. |
-| `deposit_clocks`, `deposit_deductions` | demo reminder date, paise deductions, tenant response | `/api/deposit-clock*` | Current: tenancy party access; manager proposes integer-paise deductions, tenant accepts/disputes; no money moves and no statutory deadline is claimed. |
+| `condition_reports`, `condition_items`, `condition_evidence` | shared move-in/out condition snapshots and confirmations | `/api/condition-reports*` | Current: tenancy-party access, immutable evidence references, each party confirms with an authenticated session; second confirmation locks the report. No OTP is issued. |
+| `deposit_clocks`, `deposit_deductions` | informational reminder date, paise deductions, tenant response | `/api/deposit-clock*` | Current: tenancy party access; manager proposes integer-paise deductions, tenant accepts/disputes; no money moves. Calendar-month reminder is informational and requires counsel review. |
 
 In development only, when native SQLite is unavailable, logical collections can use JSON files under `DATA_DIR`. Production fails closed without native SQLite. Fictional seed records are only inserted when `SEED_DEMO=1` and never in production.
 
@@ -37,18 +37,18 @@ No Firebase Cloud Functions exist. `server/server.js` exposes Express endpoints:
 - GET `/api/notifications`; POST `/api/dispatchNotification`
 - GET `/api/advocateQueue`; POST `/api/advocateQueue/approve`
 - POST `/api/recordAuditEvent`
-- GET/POST `/api/condition-reports*` and POST `/api/condition-reports/:id/otp`, `/confirm`
+- GET/POST `/api/condition-reports*`, party-scoped `/confirm` (no OTP route)
 - GET/POST `/api/deposit-clock*`
 - GET `/api/me/export`, POST `/api/me/delete`, GET/POST `/api/me/consents*`
 - GET `/api/streamDocument`; POST `/api/documents/generate`
 - GET `/api/documents/vault-files`
 - POST `/api/getSecureDocumentDownloadUrl`, `/api/updateDocumentScope`, `/api/deleteDocument`
 
-Except for `/api/health` and authentication routes, API endpoints now require a valid signed session. The file listing endpoint is disabled; document streaming requires an authorized document ID. PDF generation creates a demo preview tied to a tenancy. The API listens on `127.0.0.1`, with CORS middleware removed. See `SECURITY_REPORT.md` for remaining limits.
+Except for `/api/health` and authentication routes, API endpoints now require a valid signed session. The file listing endpoint is disabled; document streaming requires an authorized document ID. PDF generation is disabled until document templates receive legal review. The API listens on `127.0.0.1`, with CORS middleware removed. See `SECURITY_REPORT.md` for remaining limits.
 
 ## Client rendering and input surfaces
 
-React JSX renders input-derived values in `src/screens/*`, `src/components/*`, and `src/App.jsx` using ordinary JSX text/attributes. Dynamic fields include names, emails, addresses, tenancy/property names, notes, document names, notification title/message, payment references, and review notes. React escapes these values by default. Search found no `dangerouslySetInnerHTML` or direct `.innerHTML` use. PDF generation validates allowed fields and lengths, but the legal template content has not been independently reviewed. Forms are in Register, SignIn, PropertyDetails, CreateTenancyWizard, Collaboration, and modal components. Server validation is stronger than client validation; a shared Zod schema is not yet used.
+React JSX renders input-derived values using ordinary JSX text/attributes. Dynamic fields include names, emails, addresses, tenancy/property names, notes, document names, notification title/message, payment references, and review notes. React escapes these values by default. Search found no `dangerouslySetInnerHTML` or direct `.innerHTML` use. PDF generation is disabled pending legal template review. Forms remain in the development preview; production entry is a closed pilot notice. Server validation is stronger than client validation; a shared Zod schema is not yet used.
 
 ## Browser storage
 
@@ -60,7 +60,7 @@ No `localStorage` or `sessionStorage` use remains in `src`. Former keys were `ny
 - `DATA_DIR` in `server/db.js`.
 - `SESSION_SECRET` is required by `server/auth.js` and must be supplied by the process environment; `.env.example` contains an empty placeholder. This repository does not load `.env` itself.
 - `import.meta.env` / `process.env` are inspected in `src/lib/firebase.js`; no active Firebase configuration is loaded by that module.
-- `import.meta.env.PROD` controls hiding the demo toolbar.
+- Production and development now use separate dynamic entry chunks. The production build emits only the closed pilot page; development preview UI is excluded from the production asset graph.
 - No source reference to Razorpay secret key or a `VITE_*` secret was found. The root `.env`, `oracle_key.pem`, and `.secrets` paths exist, but were deliberately not opened. Their contents and whether any values are real remain unverified.
 - Google Fonts were removed from `index.html`; production source maps are disabled.
 
@@ -72,7 +72,7 @@ No `localStorage` or `sessionStorage` use remains in `src`. Former keys were `ny
 
 ## Feature claims observed
 
-No evidence of Razorpay integration, escrow provider, KYC verification provider, WhatsApp provider, or server-side Legal AI integration was found in the active server package. The database/UI contain mock records and demo PDF previews; payments are self-reported ledger entries. A site-wide Demo banner and document-specific notices now identify these limitations. Older static PDFs were excluded from review and may contain obsolete claims.
+No evidence of Razorpay integration, escrow provider, KYC verification provider, WhatsApp provider, or server-side Legal AI integration was found in the active server package. The development preview contains fixture records and simulated workflows; payments are self-reported ledger entries. The production build is intentionally closed while launch gates are unresolved. PDF generation returns HTTP 503 until legal templates are reviewed. Older static PDFs were excluded from review and may contain obsolete claims.
 
 ## Initial severity assessment (pre-remediation)
 

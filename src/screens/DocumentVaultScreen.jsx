@@ -12,34 +12,7 @@ export default function DocumentVaultScreen({
 }) {
   const [activeTab, setActiveTab] = useState('All');
 
-  const docs = Array.isArray(data?.vaultDocuments) && data.vaultDocuments.length > 0
-    ? data.vaultDocuments
-    : [
-        {
-          id: 'doc-1',
-          name: 'Rajasthan_Tenancy_Agreement_RJ2024.pdf',
-          category: 'Agreement',
-          size: '1.8 MB',
-          date: '01 Aug 2024',
-          access: 'Shared (Landlord & Advocate)'
-        },
-        {
-          id: 'doc-2',
-          name: 'Security_Deposit_Fixed_Deposit_Lien.pdf',
-          category: 'Deposit',
-          size: '850 KB',
-          date: '02 Aug 2024',
-          access: 'Private (Tenant Vault)'
-        },
-        {
-          id: 'doc-3',
-          name: 'MoveIn_Premises_Inspection_Dossier.pdf',
-          category: 'Inspection',
-          size: '3.4 MB',
-          date: '01 Aug 2024',
-          access: 'Shared'
-        }
-      ];
+  const docs = Array.isArray(data?.vaultDocuments) ? data.vaultDocuments : [];
 
   const filteredDocs = activeTab === 'All' 
     ? docs 
@@ -63,7 +36,7 @@ export default function DocumentVaultScreen({
               </button>
               <div>
                 <h1 className="font-serif text-2xl font-bold text-text-primary">Tenancy Document Vault</h1>
-                <p className="text-xs text-text-secondary mt-0.5">Demo document list. Secure file storage is not connected.</p>
+                <p className="text-xs text-text-secondary mt-0.5">Documents are stored with the tenancy record and shown according to their access scope.</p>
               </div>
             </div>
             <button
@@ -87,13 +60,13 @@ export default function DocumentVaultScreen({
                     : 'bg-surface-subtle text-text-secondary hover:text-text-primary'
                 }`}
               >
-                {tab === 'All' ? `All Files (${data.vaultDocuments.length})` : tab}
+              {tab === 'All' ? `All Files (${docs.length})` : tab}
               </button>
             ))}
           </div>
 
           {/* Document Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+          {docs.length === 0 ? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-text-secondary">No documents have been uploaded to this tenancy yet.</p> : <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
             {filteredDocs.map((doc) => (
               <div
                 key={doc.id}
@@ -127,7 +100,7 @@ export default function DocumentVaultScreen({
                 </div>
               </div>
             ))}
-          </div>
+          </div>}
         </div>
       </main>
     </div>
