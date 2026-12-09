@@ -15,13 +15,13 @@ if [[ -e "$RESTORE_DATA_DIR/nyaayos.sqlite3" || -e "$RESTORE_DATA_DIR/nyaayos.sq
   echo 'Refusing to overwrite an existing database in RESTORE_DATA_DIR.' >&2
   exit 2
 fi
-if [[ -d "$RESTORE_STORAGE_DIR" && -n "$(ls -A "$RESTORE_STORAGE_DIR" 2>/dev/null || true)" ]]; then
+if [[ -d "$RESTORE_STORAGE_DIR" && -n "$(find "$RESTORE_STORAGE_DIR" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
   echo 'Refusing to overwrite non-empty RESTORE_STORAGE_DIR.' >&2
   exit 2
 fi
 
 if [[ -f "$archive.sha256" ]]; then
-  sha256sum -c "$archive.sha256"
+  (cd "$(dirname "$archive")" && sha256sum -c "$(basename "$archive").sha256")
 fi
 
 tmp_dir="$(mktemp -d)"
@@ -36,7 +36,7 @@ sqlite3 "$extract_dir/nyaayos.sqlite3" 'PRAGMA integrity_check;' | grep -qx 'ok'
 
 mkdir -p -m 700 "$RESTORE_DATA_DIR" "$RESTORE_STORAGE_DIR"
 install -m 600 "$extract_dir/nyaayos.sqlite3" "$RESTORE_DATA_DIR/nyaayos.sqlite3.restore"
-if [ -n "$(ls -A "$extract_dir/storage" 2>/dev/null || true)" ]; then
+if [[ -n "$(find "$extract_dir/storage" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
   cp -a "$extract_dir/storage/." "$RESTORE_STORAGE_DIR/"
 fi
 chmod -R u=rwX,go= "$RESTORE_STORAGE_DIR"

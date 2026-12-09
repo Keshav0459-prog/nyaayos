@@ -30,7 +30,7 @@ sqlite3 "$DATA_DIR/nyaayos.sqlite3" ".backup '$stage_dir/nyaayos.sqlite3'"
 sqlite3 "$stage_dir/nyaayos.sqlite3" 'PRAGMA integrity_check;' | grep -qx 'ok'
 
 # 2. Copy evidence files from STORAGE_DIR preserving relative paths
-if [ -n "$(ls -A "$STORAGE_DIR" 2>/dev/null || true)" ]; then
+if [[ -n "$(find "$STORAGE_DIR" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
   cp -a "$STORAGE_DIR/." "$stage_dir/storage/"
 fi
 
@@ -45,7 +45,7 @@ gzip -t "$bundle_tar"
 encrypted_file="$BACKUP_DIR/nyaayos-$stamp.tar.gz.age"
 age -r "$BACKUP_AGE_RECIPIENT" "$bundle_tar" > "$encrypted_file"
 chmod 600 "$encrypted_file"
-sha256sum "$encrypted_file" > "$encrypted_file.sha256"
+(cd "$BACKUP_DIR" && sha256sum "$(basename "$encrypted_file")" > "$(basename "$encrypted_file").sha256")
 chmod 600 "$encrypted_file.sha256"
 
 rclone copy "$encrypted_file" "$BACKUP_REMOTE"
